@@ -206,11 +206,15 @@
     const [a,b]=s.flips;s.busy=true;if(s.cards[a].pair===s.cards[b].pair){s.matched.push(a,b);s.flips=[];s.busy=false;s.coreFx={kind:'memory',ids:[a,b]};step(null,true,{message:'Encontrou um par!',sound:'good'});}else{feedback('Tente outro par!',null,false);transitionTimer=setTimeout(()=>{if(state!==s)return;s.flips=[];s.busy=false;s.feedback='';s.coreFx=null;renderPlay();},950);}
   }
   function showSettings(){if(app.querySelector('.dialog-overlay'))return;const prev=document.activeElement;let voiceUnavailable=false;try{voiceUnavailable=audio?.voiceAvailable?!audio.voiceAvailable():!!window.StellaNative?.isReady&&!window.StellaNative.isReady();}catch{}
-    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="setting-title"><h2 id="setting-title">Configurações</h2><button class="setting" data-action="toggle-sound">${settings.sound?'🔊':'🔇'} Sons: ${settings.sound?'ligados':'desligados'}</button><button class="setting" data-action="toggle-voice">${settings.voice?'🗣️':'🔕'} Voz: ${settings.voice?'ligada':'desligada'}</button>${voiceUnavailable?'<p class="voice-warning">A voz offline em português ainda não está disponível no dispositivo. As brincadeiras continuam funcionando.</p>':''}<p>O progresso fica somente neste dispositivo. Não há cadastro, anúncios nem compras.</p><button class="primary" data-action="close-settings">Voltar</button></section></div>`);app.querySelector('[data-action="toggle-sound"]').focus();app.querySelector('.dialog-overlay')._previous=prev;
+    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="setting-title"><h2 id="setting-title">Configurações</h2><button class="setting" data-action="toggle-sound">${settings.sound?'🔊':'🔇'} Sons: ${settings.sound?'ligados':'desligados'}</button><button class="setting" data-action="toggle-voice">${settings.voice?'🗣️':'🔕'} Voz: ${settings.voice?'ligada':'desligada'}</button><button class="setting" data-action="test-sound">🔊 Testar som</button><button class="setting" data-action="test-voice">🗣️ Testar voz</button><p class="voice-warning" data-audio-result role="status" aria-live="polite" hidden></p>${voiceUnavailable?'<p class="voice-warning">A voz offline em português ainda não está disponível no dispositivo. As brincadeiras continuam funcionando.</p>':''}<p>Versão 0.11.1 · O progresso fica somente neste dispositivo. Não há cadastro, anúncios nem compras.</p><button class="primary" data-action="close-settings">Voltar</button></section></div>`);app.querySelector('[data-action="toggle-sound"]').focus();app.querySelector('.dialog-overlay')._previous=prev;
   }
   function closeSettings(){const el=app.querySelector('.dialog-overlay');if(el){const prev=el._previous;el.remove();prev?.focus();}}
   function cleanDrag(){if(drag){drag.ghost?.remove();drag.button?.classList.remove('dragging');drag=null;}}
-  app.addEventListener('pointerdown',()=>unlockAudio(),{capture:true,passive:true});
+  // Touch/pointer release is the activation event on iOS. Keep the mouse
+  // path, but do not create an AudioContext early on touch pointerdown.
+  app.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')unlockAudio();},{capture:true,passive:true});
+  app.addEventListener('pointerup',()=>unlockAudio(),{capture:true,passive:true});
+  app.addEventListener('touchend',()=>unlockAudio(),{capture:true,passive:true});
   app.addEventListener('pointerdown',e=>{if(state.screen==='play'&&extensions.some(x=>x.pointerDown?.(v3ctx(),e)))return;const b=e.target.closest('[data-piece],[data-sort-item]');if(!b||b.disabled||state.busy||e.button!==0)return;drag={button:b,id:Number(b.dataset.piece??b.dataset.sortItem),kind:b.dataset.sortItem!==undefined?'sort':'match',x:e.clientX,y:e.clientY,pointer:e.pointerId,active:false};});
   app.addEventListener('pointermove',e=>{if(state.screen==='play'&&extensions.some(x=>x.pointerMove?.(v3ctx(),e)))return;if(!drag||drag.pointer!==e.pointerId)return;if(!drag.active&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>12){drag.active=true;drag.button.classList.add('dragging');if(drag.kind==='match')scenes?.signal(app,state,'drag-piece',drag.button,{id:drag.id});const d=document.createElement('div');d.className='drag-ghost';d.innerHTML=drag.button.querySelector('.token').innerHTML;document.body.append(d);drag.ghost=d;try{drag.button.setPointerCapture(e.pointerId);}catch{}}if(drag.active){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';e.preventDefault();}});
   app.addEventListener('pointerup',e=>{if(state.screen==='play'&&extensions.some(x=>x.pointerUp?.(v3ctx(),e)))return;if(!drag||drag.pointer!==e.pointerId)return;const d=drag;if(d.active){const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(d.kind==='sort'?'[data-bin]':'[data-target]');state.selected=d.id;cleanDrag();if(target){if(d.kind==='sort')STELLA_V3.chooseBin(v3ctx(),Number(target.dataset.bin),target);else chooseTarget(Number(target.dataset.target),target);}else renderPlay();e.preventDefault();}else cleanDrag();});
@@ -220,7 +224,23 @@
     if(a==='start'||a==='back'||a==='replay'||a==='next'||d.world!==undefined||d.game!==undefined||d.catalogFilter!==undefined)cue('tap');
     if(d.catalogFilter!==undefined&&state.screen==='world'){worldFilters[state.world.id]=d.catalogFilter;const y=window.scrollY;world();window.scrollTo(0,y);return;}
     if(a==='settings'){showSettings();return;}if(a==='close-settings'){closeSettings();return;}if(a==='album'){album();return;}
-    if(a==='toggle-sound'||a==='toggle-voice'){const k=a.split('-')[1];settings[k]=!settings[k];audio?.configure(settings);if(!settings.voice)stopVoice();save(cfgKey,settings);closeSettings();showSettings();return;}
+    if(a==='test-sound'||a==='test-voice'){
+      const result=app.querySelector('[data-audio-result]');
+      if(!result)return;
+      result.hidden=false;
+      if(a==='test-sound'){
+        if(!settings.sound){result.textContent='Ligue os sons para testar.';return;}
+        const accepted=cue('finish');
+        result.textContent=accepted?'Teste de som enviado. Você ouviu o sinal?':'Não foi possível iniciar o som.';
+        setTimeout(()=>{if(result.isConnected&&audio?.status?.().audio==='blocked')result.textContent='O navegador bloqueou o som. Toque em Testar som novamente.';},700);
+      }else{
+        if(!settings.voice){result.textContent='Ligue a voz para testar.';return;}
+        const accepted=audio?.speak('Olá! Vamos brincar com Stella e Capi?',settings);
+        result.textContent=accepted?'Teste de voz enviado. Você ouviu a instrução?':'A voz em português não está disponível. Verifique as vozes do dispositivo.';
+      }
+      return;
+    }
+    if(a==='toggle-sound'||a==='toggle-voice'){const k=a.split('-')[1];settings[k]=!settings[k];audio?.configure(settings);if(k==='sound'&&settings.sound)cue('tap');if(!settings.voice)stopVoice();save(cfgKey,settings);closeSettings();showSettings();return;}
     if(a==='start'){const w=WORLDS.find(w=>w.games.some((_,i)=>!progress[wKey(w,i)]))||WORLDS[0];const i=Math.max(0,w.games.findIndex((_,i)=>!progress[wKey(w,i)]));goWorld(w.id);startGame(i);return;}
     if(a==='back'){back();return;}if(a==='repeat'&&state.screen==='play'){motion?.onGuide?.(app,state);say(prompt(),true);return;}if(a==='replay'){startGame(state.index);return;}if(a==='next'&&state.screen==='finish'){const next=state.index+1;if(next<state.world.games.length){startGame(next);}else{const w=WORLDS[(state.world.id)%WORLDS.length];goWorld(w.id);startGame(0);}return;}
     if(d.world!==undefined){goWorld(d.world);return;}if(d.game!==undefined&&state.screen==='world'){startGame(Number(d.game));return;}

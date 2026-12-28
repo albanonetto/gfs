@@ -6,10 +6,19 @@
   const active = new Set();
   const mixLevel = .52;
   let context, effects, noiseBuffer;
+  // iPadOS can identify as a Mac in desktop browsing mode. A reusable media
+  // element avoids relying exclusively on a potentially interrupted Web Audio
+  // context. The WAVs are offline renders of the very same effects below.
+  const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let media, mediaSerial = 0, mediaVolume = 1, audioState = 'idle', pendingCue;
   let voiceRequest, voiceTimer;
   let speaking = false;
 
   function updateMix() {
+    if (media) {
+      try { media.volume = settings.sound ? mediaVolume * (speaking ? .32 : 1) : 0; } catch {}
+    }
     if (!effects) return;
     const now = context.currentTime;
     const level = settings.sound ? mixLevel * (speaking ? .32 : 1) : 0;
@@ -19,6 +28,9 @@
   }
 
   function stopEffects() {
+    mediaSerial++;
+    pendingCue = null;
+    if (media) { try { media.pause(); } catch {} }
     for (const source of active) {
       try { source.stop(); } catch {}
     }
@@ -35,20 +47,38 @@
     if (!settings.sound) stopEffects();
   }
 
-  function unlock() {
+  function unlockWebAudio() {
     if (!settings.sound) return false;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return false;
     try {
-      if (!context) {
+      if (!context || context.state === 'closed') {
         context = new AudioContext();
+        noiseBuffer = null;
         effects = context.createGain();
         effects.gain.value = mixLevel * (speaking ? .32 : 1);
         effects.connect(context.destination);
       }
-      if (context.state !== 'running') context.resume().catch(() => {});
+      if (context.state !== 'running') {
+        // Retry directly from each trusted input. Do not treat a pending resume
+        // as an unlocked context or schedule cues on its stopped clock.
+        const current = context;
+        Promise.resolve(current.resume()).then(() => {
+          if (current !== context || current.state !== 'running') return;
+          const next = pendingCue;
+          pendingCue = null;
+          if (next && settings.sound && performance.now() - next.at < 1200) scheduleCue(next.kind,next.options);
+        }).catch(() => { if (current === context && current.state !== 'running') audioState = 'blocked'; });
+      }
       return true;
     } catch { return false; }
+  }
+
+  function unlock() {
+    // Do not create a competing AudioContext simply by tapping the screen on
+    // iPadOS. Its first real effect is played synchronously by the media path.
+    if (appleMobile && typeof Audio === 'function') return settings.sound;
+    return unlockWebAudio();
   }
 
   function connectSource(source, nodes, output) {
@@ -135,8 +165,7 @@
     xylophone(t,n) { n(698,.29,0,{level:.26,attack:.004}); n(1930,.13,0,{level:.10,attack:.005}); }
   };
 
-  function play(kind, options = {}) {
-    if (!Object.hasOwn(sounds,kind) || !unlock()) return false;
+  function scheduleCue(kind, options = {}) {
     const now = context.currentTime;
     if (now - (recent.get(kind) ?? -1) < .066) return true;
     const output = context.createGain();
@@ -149,11 +178,51 @@
         (length,low,high,level,delay = 0,attack) => texture(output,now+delay,length,low,high,level,attack),
         (frequency,length,delay = 0,options) => tone(output,now+delay,frequency,length,options)
       );
+      audioState = 'playing';
       return true;
     } catch { return false; }
     finally {
       window.setTimeout(() => output.disconnect(),1600);
     }
+  }
+
+  function playWebAudio(kind, options) {
+    if (!unlockWebAudio()) return false;
+    if (context.state !== 'running') {
+      pendingCue = {kind, options, at:performance.now()};
+      audioState = 'pending';
+      return true;
+    }
+    return scheduleCue(kind, options);
+  }
+
+  function playMedia(kind, options) {
+    try {
+      if (!media) { media = new Audio(); media.preload = 'auto'; media.crossOrigin = 'anonymous'; }
+      pendingCue = null;
+      const serial = ++mediaSerial;
+      media.pause();
+      media.src = `assets/audio/${kind}.wav`;
+      // Samples already include the normal master gain; volume is only a
+      // secondary adjustment. iOS may manage the hardware volume itself.
+      mediaVolume = Number.isFinite(options.volume) ? Math.max(0,Math.min(1,options.volume)) : 1;
+      try { media.volume = mediaVolume * (speaking ? .32 : 1); } catch {}
+      audioState = 'pending';
+      Promise.resolve(media.play()).then(() => {
+        if (serial === mediaSerial && settings.sound) audioState = 'playing';
+      }).catch(() => {
+        if (serial !== mediaSerial || !settings.sound) return;
+        audioState = 'blocked';
+        playWebAudio(kind,options);
+      });
+      return true;
+    } catch { return false; }
+  }
+
+  function play(kind, options = {}) {
+    if (!settings.sound || !Object.prototype.hasOwnProperty.call(sounds,kind)) return false;
+    if (appleMobile && typeof Audio === 'function' && playMedia(kind,options)) return true;
+    return playWebAudio(kind,options);
   }
 
   function markSpeaking(value) {
@@ -169,9 +238,13 @@
   }
 
   function stopVoice() {
+    const hadVoice = !!voiceRequest || speaking;
     clearVoiceRequest();
     try { window.StellaNative?.stopSpeaking?.(); } catch {}
-    try { window.speechSynthesis?.cancel(); } catch {}
+    try {
+      const synth = window.speechSynthesis;
+      if (hadVoice || synth?.speaking || synth?.pending) synth?.cancel();
+    } catch {}
     markSpeaking(false);
   }
 
@@ -186,7 +259,9 @@
   function voiceAvailable() {
     if (nativeVoice()) return true;
     try {
-      return !!window.speechSynthesis && !!window.SpeechSynthesisUtterance && !!localPortugueseVoice(window.speechSynthesis);
+      const synth = window.speechSynthesis;
+      return !!synth && !!window.SpeechSynthesisUtterance &&
+        (!!localPortugueseVoice(synth) || (appleMobile && synth.getVoices().length === 0));
     } catch { return false; }
   }
 
@@ -218,10 +293,13 @@
       const synth = window.speechSynthesis;
       if (!synth || !window.SpeechSynthesisUtterance) return false;
       const voice = localPortugueseVoice(synth);
-      if (!voice) return false;
+      // Some WebKit sessions do not enumerate the installed voices until the
+      // first speech request. Let the OS select pt-BR for that first request;
+      // do not explicitly select a known remote or non-Portuguese voice.
+      if (!voice && !(appleMobile && synth.getVoices().length === 0)) return false;
       const line = new window.SpeechSynthesisUtterance(message);
-      line.voice = voice;
-      line.lang = voice.lang;
+      if (voice) line.voice = voice;
+      line.lang = voice?.lang || 'pt-BR';
       line.rate = .88;
       line.pitch = 1.03;
       line.volume = .94;
@@ -243,6 +321,7 @@
       };
       voiceRequest = line;
       voiceTimer = window.setTimeout(expire,3000);
+      if (synth.paused && typeof synth.resume === 'function') synth.resume();
       synth.speak(line);
       return true;
     } catch {
@@ -251,5 +330,9 @@
     }
   }
 
-  window.STELLA_AUDIO = {configure,unlock,play,speak,stopVoice,voiceAvailable};
+  function status() {
+    return {mode:appleMobile ? 'media' : 'web-audio', audio:settings.sound ? audioState : 'muted',
+      context:context?.state || 'not-created', voiceAvailable:voiceAvailable(), speaking};
+  }
+  window.STELLA_AUDIO = {configure,unlock,play,speak,stopVoice,voiceAvailable,status};
 })();
