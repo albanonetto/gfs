@@ -53,7 +53,7 @@
     const id=m.selected??m.last;
     const source=parent.querySelector(`[data-${shadow?'a-piece':'f-piece'}="${id}"]`);
     const slot=parent.querySelector('.just-fit');
-    const host=helper(ctx,parent,shadow?'capi':'stella','inspect');
+    const host=helper(ctx,parent,shadow?'friend':'stella','inspect');
     ctx.unequip(key);
     ctx.release(key);
     if (!source) return;
@@ -80,7 +80,7 @@
     onRender(ctx) {
       const stand=ctx.app.querySelector('.a-shadow-stand');
       if (!stand) return assemble(ctx);
-      helper(ctx,stand,'capi','point');
+      helper(ctx,stand,'friend','point');
       ctx.animate(stand.querySelector('.abc-beam'),[{transform:'scaleY(.1) rotate(18deg)'},{transform:'none'}],{duration:470,easing:'ease-out'});
     },
     onSignal:inspect,

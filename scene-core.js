@@ -3,17 +3,17 @@
   'use strict';
   const api=window.STELLA_SCENES;if(!api)return;
   const configs={
-    match:{id:'stella',clip:'offer',partial:'carry',prop:true},
-    collect:{id:'friend',clip:'carry',prop:true},
-    memory:{id:'capi',clip:'nod',partial:'inspect'},
-    choice:{id:'stella',clip:'nod',prop:true},
-    count:{id:'stella',clip:'nod',partial:'point'},
-    pattern:{id:'stella',clip:'offer',prop:true},
-    puzzle:{id:'capi',clip:'push',prop:true},
-    decorate:{id:'stella',clip:'dress',prop:true},
-    trail:{id:'friend',clip:'walk'},
-    bubble:{id:'capi',clip:'pop'},
-    toggle:{id:'capi',clip:'push',prop:true}
+    match:{clip:'offer',partial:'carry',prop:true},
+    collect:{clip:'carry',prop:true},
+    memory:{clip:'nod',partial:'inspect'},
+    choice:{clip:'nod',prop:true},
+    count:{clip:'nod',partial:'point'},
+    pattern:{clip:'offer',prop:true},
+    puzzle:{clip:'push',prop:true},
+    decorate:{clip:'dress',prop:true},
+    trail:{clip:'walk'},
+    bubble:{clip:'pop'},
+    toggle:{clip:'push',prop:true}
   };
   const records=new WeakMap();
   const data=state=>{if(!records.has(state))records.set(state,{});return records.get(state);};
@@ -49,8 +49,15 @@
     if(!b||!s)return null;
     // Compare the FULL square, not just the transparent drawing, against all
     // answer controls and key clue/target surfaces. Don't cover disabled cards.
-    const obstacles=[...scene.querySelectorAll('button,.instruction,.hint,.status,.puzzle-grid,.pattern-row,.core-sticker-strip,.decor-slot,.trail-finish,.sky-object,.core-tally')]
+    const obstacles=[...ctx.app.querySelectorAll('button,.instruction,.hint,.status,.puzzle-grid,.pattern-row,.core-sticker-strip,.decor-slot,.trail-finish,.sky-object,.core-tally')]
       .filter(el=>!el.closest('.scene-core-dock')).map(rect).filter(r=>r.width>0&&r.height>0);
+    // Prefer a spot beside the hosts. Check the floating navigation too.
+    const hosts=rect(scene.querySelector('.mascot-button'));
+    const side=Math.min(130,Math.floor(hosts.height*.89));
+    if(side>=46)for(const left of [hosts.right+6,hosts.left-side-6]){
+      const spot={left,right:left+side,top:hosts.bottom-side,bottom:hosts.bottom,width:side,height:side};
+      if(left>s.left && spot.right<s.right && !obstacles.some(o=>intersect(spot,o)))return spot;
+    }
     const max=Math.min(120,Math.floor(b.width*.18),Math.floor(b.height*.52));
     const sizes=[max,Math.floor(max*.82),Math.floor(max*.66),46].filter(n=>n>=46);
     for(const zone of [b,s])for(const size of [...new Set(sizes)]){
@@ -70,14 +77,14 @@
   }
   function dock(ctx) {
     const {app,state}=ctx,board=app.querySelector('.game-board'),scene=app.querySelector('.scene');if(!board||!scene)return;
-    const r=data(state),c=configs[state.game.mode],action=r.action;
+    const r=data(state),action=r.action;
     const old=scene.querySelector('.scene-core-dock');if(old)old.remove();
     const point=locateTarget(ctx,r),placement=safeDock(ctx,board,point,r.placement);
     if(!placement)return;
     const anchor=rect(scene),host=document.createElement('span');host.className='scene-core-dock';host.setAttribute('aria-hidden','true');host.dataset.coreScene=state.game.mode;
     host.style.cssText=`left:${placement.left-anchor.left}px;top:${placement.top-anchor.top}px;width:${placement.width}px;height:${placement.height}px`;
     scene.append(host);
-    const actor=ctx.actor('core',host,c.id);
+    const actor=ctx.actor('core',host,'friend');
     const fresh=action&&r.painted!==action.id&&performance.now()-action.at<1500;
     if(fresh){
       r.painted=action.id;
