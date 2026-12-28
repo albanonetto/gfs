@@ -1,0 +1,167 @@
+/* Illustrated, mode-specific interaction details. The clickable geometry
+   remains fixed while the inner drawing reacts. */
+.core-match-docks .tile.target {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--token) 60%, #9d8a78);
+  background: linear-gradient(145deg, #f1e4cf, #fff8ee 72%);
+  box-shadow: inset 0 5px 6px #75563b25, inset 0 -2px 0 #fff;
+}
+.core-match-docks .tile.target .token {opacity:.53;filter:saturate(.65)}
+.core-match-docks .tile.target.matched {
+  background:linear-gradient(145deg,#e6f7cb,#d5edac);
+  border-color:#a2c77d;box-shadow:0 4px 0 #8bb268;
+}
+.core-match-docks .tile.target.matched .token {opacity:1;filter:none}
+
+.core-collection .tile.collected {
+  background:radial-gradient(ellipse at 50% 30%,#fcffed,#dbf0bb);
+}
+.core-sticker-strip {
+  display:flex;gap:clamp(4px,1.1vw,10px);justify-content:center;align-items:center;
+  max-width:100%;padding:5px 12px;border:2px solid #fff;
+  border-radius:999px;background:#fff7e4d9;box-shadow:0 2px 0 #b9a48038;
+}
+.core-sticker {
+  display:grid;place-items:center;position:relative;font-size:clamp(22px,4.1vw,43px);
+  width:1.25em;height:1.25em;border-radius:50%;background:#f3e8d4;
+  border:1px dashed #cdbda0;
+}
+.core-sticker > * {opacity:.18;filter:grayscale(1)}
+.core-sticker.filled {background:#e6f5c5;border-color:#91bd75;border-style:solid}
+.core-sticker.filled > * {opacity:1;filter:none}
+
+.memory-grid .memory-back {
+  border:4px solid #fff7e4;
+  background:linear-gradient(130deg,#ffffff55,transparent 52%),repeating-linear-gradient(45deg,#ffffff20 0 4px,transparent 4px 15px),var(--world)!important;
+}
+.memory-grid .core-card-back {
+  width:72%;height:76%;display:grid;place-content:center;justify-items:center;
+  border:2px solid #fff9;border-radius:18%;background:#ffffff2e;
+}
+.core-card-emblem {font-size:.82em;line-height:1;filter:drop-shadow(0 2px 1px #51412530)}
+.core-card-back small {font-size:.32em;color:white;line-height:1.25}
+.memory-grid .tile.core-revealed {
+  background:linear-gradient(155deg,#fffdf6,#fff0d3);border-color:#e6b55c;
+}
+
+.core-count {background:linear-gradient(155deg,#fffdf8,#f5ead7);gap:clamp(3px,1.5vw,13px);overflow:visible}
+.core-count-item {
+  position:relative;display:grid;place-items:center;background:#fffdf5;
+  color:var(--ink);min-width:44px;min-height:44px;width:1.12em;height:1.12em;
+  font-size:inherit;border-radius:20%;border:2px solid #efdfbd;
+  box-shadow:0 3px 0 #b6a48448;touch-action:manipulation;
+}
+.core-count-item:active {transform:none}
+.core-count-item.counted {border-color:#8bbd77;background:#e9f6ce}
+.core-tally {
+  position:absolute;right:-4px;bottom:-5px;display:none;place-items:center;
+  min-width:24px;min-height:24px;border-radius:50%;
+  background:#307d63;color:white;font-size:clamp(14px,2.8vw,22px);
+  line-height:1;border:2px solid #fff;box-shadow:0 2px 0 #28634a55;
+}
+.core-count-item.counted .core-tally {display:grid}
+.core-count-item .sprite,.core-count-item .token-bubble,.core-count-item .token-shape {font-size:.84em}
+.game-board .core-answer {
+  position:relative;background-color:#eaf7cf!important;border-color:#8bc171!important;
+  box-shadow:0 4px 0 #8bb268!important;opacity:1!important;
+}
+.game-board .core-answer::after {
+  content:"\2713";position:absolute;right:3px;top:3px;color:#237437;
+  background:#fff;display:grid;place-items:center;width:25px;height:25px;
+  border-radius:50%;font-size:18px;font-weight:900;line-height:1;
+}
+.pattern-token.core-solved {border:3px solid #91bf73;background:#e9f6cf}
+.puzzle-grid.core-picture-complete {
+  border-color:#aad283;outline:3px solid #abd07e;outline-offset:3px;
+}
+.puzzle-grid .core-picture-piece {outline:3px solid #b8df84;outline-offset:-3px}
+.decor-slot.empty {
+  background:linear-gradient(145deg,#ffffff42,#e8cfad34);
+  border-color:#fffbd9;
+}
+.core-decor-preview {
+  display:grid;place-items:center;opacity:.34;filter:grayscale(.9);
+  font-size:inherit;pointer-events:none;
+}
+.decor-slot.empty .core-decor-preview span {font-size:inherit}
+.decor-slot.placed:not(.core-fresh) {animation:none}
+.core-track {position:absolute;inset:0;pointer-events:none}
+.core-track-segment {
+  display:block;position:absolute;inset:0;
+  background:linear-gradient(110deg,#fff6d4e8,#fffbeeec);
+}
+.core-track-segment.visited {background:linear-gradient(90deg,#8bd88c,#dff5ac)}
+.trail-map.space .core-track-segment {background:#ffe09da0}
+.trail-map.space .core-track-segment.visited {background:#ffe481}
+.trail-step:active {transform:translate(-50%,-50%)}
+.trail-step.visited:not(.core-fresh) {animation:none}
+.bubble.popped:not(.core-fresh) {animation:none}
+.core-bubble-ring {position:absolute;inset:9%;border:3px solid #faffff;border-radius:50%;opacity:0;pointer-events:none}
+.bubble.popped .bubble-light {opacity:0}
+.core-sky-shimmer {position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 72% 15%,#fff9,transparent 63%)}
+.day-stage.night .city-houses span {filter:brightness(.8) saturate(.75)}
+.day-stage.night:not(.generic-stage)::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 12% 18%,#fff8 0 2px,transparent 3px),
+    radial-gradient(circle at 34% 32%,#ffecaa 0 2px,transparent 3px),
+    radial-gradient(circle at 55% 15%,#fff9 0 2px,transparent 4px);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .core-match-docks .core-fresh .token,.core-sticker.core-fresh,
+  .core-count-item.core-fresh .core-tally,.pattern-token.core-fresh > *,
+  .decor-slot.placed.core-fresh > *,.trail-step.visited.core-fresh > * {
+    animation:core-land .44s cubic-bezier(.2,.85,.35,1.16) both;
+  }
+  .memory-grid .tile.core-fresh .token {animation:core-card-turn .34s ease-out both}
+  .memory-grid .tile.matched.core-fresh .token {animation:core-land .4s ease-out both}
+  .puzzle-grid .core-picture-piece {animation:core-piece-in .4s ease-out both}
+  .bubble.popped.core-fresh .core-bubble-ring {animation:core-burst-ring .46s ease-out both}
+  .day-stage.core-change .core-sky-shimmer {animation:core-sky-wash .55s ease-out both}
+  .day-stage.core-change .sky-object {animation:core-land .5s ease-out both}
+  .game-board .core-answer::after {animation:core-land .28s ease-out both}
+}
+@keyframes core-land {
+  0% {transform:scale(.62);opacity:.45}
+  70% {transform:scale(1.08);opacity:1}
+  100% {transform:scale(1);opacity:1}
+}
+@keyframes core-card-turn {
+  from {transform:perspective(180px) rotateY(80deg);opacity:.2}
+  to {transform:perspective(180px) rotateY(0);opacity:1}
+}
+@keyframes core-piece-in {
+  from {transform:translate(8%,-8%) scale(.87);opacity:.5}
+  to {transform:none;opacity:1}
+}
+@keyframes core-burst-ring {
+  from {transform:scale(.9);opacity:1}
+  to {transform:scale(1.65);opacity:0}
+}
+@keyframes core-sky-wash {
+  0% {opacity:0} 30% {opacity:.7} 100% {opacity:0}
+}
+@media (orientation:landscape) and (max-height:600px) {
+  .core-sticker-strip {padding:3px 10px;gap:4px}
+  .core-sticker {font-size:21px}
+  .core-card-back {min-height:0}
+  .core-count-item {min-height:44px;min-width:44px}
+}
+/* More room for play on landscape iPads: do not spend the viewport on
+   empty space or oversized answer cards when a mode has several rows. */
+@media (orientation:landscape) and (min-height:601px) and (max-height:860px) {
+  [data-mode="collect"] .scene,
+  [data-mode="toggle"] .scene,
+  [data-mode="decorate"] .scene {padding:17px 20px;gap:10px}
+  [data-mode="collect"] .game-board {gap:9px}
+  [data-mode="collect"] .collection {gap:9px}
+  [data-mode="collect"] .collection .tile {height:clamp(78px,12.5vh,106px)}
+  [data-mode="collect"] .core-sticker {font-size:28px}
+  [data-mode="toggle"] .day-stage {height:clamp(145px,22vh,192px)}
+  [data-mode="toggle"] .choice-grid.two .tile {height:clamp(115px,19vh,150px);min-height:0}
+  [data-mode="decorate"] .decor-stage {height:clamp(155px,25vh,205px)}
+  [data-mode="decorate"] .piece-row .tile {height:clamp(80px,16vh,135px);min-height:0}
+}
+@media (prefers-reduced-motion:reduce) {
+  .core-fresh,.core-fresh > *, .core-answer::after,
+  .core-sky-shimmer {animation:none!important;transition:none!important}
+}

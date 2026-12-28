@@ -1,0 +1,52 @@
+.sprite.world-friend-playing {
+  background-image: var(--friend-sheet);
+  background-position: var(--friend-x, 0%) var(--friend-y);
+}
+
+.sprite.world-friend-rig {
+  background-image: none;
+}
+
+.care-recipient.grateful > .world-friend-rig:first-child {
+  animation: none;
+}
+
+.reward-congrats.has-world-friend {
+  position: relative;
+}
+
+.reward-congrats .world-friend-sticker {
+  position: absolute;
+  right: 4%;
+  bottom: 16%;
+  font-size: clamp(34px, 6vw, 70px);
+  pointer-events: none;
+}
+
+@media (max-width: 680px) and (orientation: portrait) {
+  .reward-congrats .world-friend-sticker {
+    right: auto;
+    left: 54px;
+    bottom: 4px;
+    font-size: 30px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .reward-congrats .world-friend-sticker {
+    right: max(0px, calc(50% - 70px));
+    bottom: 20px;
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite.world-friend-playing:not(.world-friend-sticker) {
+    background-image: var(--sprite);
+    background-position: var(--sx) var(--sy);
+  }
+
+  .world-friend-sticker.world-friend-playing {
+    background-position: 0% var(--friend-y);
+  }
+}

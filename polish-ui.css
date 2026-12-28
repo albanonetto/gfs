@@ -1,0 +1,468 @@
+/* The same illustrated paper, ink and tactile controls across the adventure. */
+:root {
+  --ink: #273851;
+  --muted: #52637a;
+  --paper: #fff8ec;
+  --teal: #175e69;
+  --display-face: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  --shadow: 0 5px 0 #87592b1c, 0 12px 25px #70513512;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 86% -10%, #f9d5b671, transparent 48%),
+    radial-gradient(ellipse at 0 65%, #ffe0a648, transparent 50%),
+    var(--paper);
+}
+
+.topbar,
+.playbar {
+  min-width: 0;
+  isolation: isolate;
+}
+
+.brand,
+.hero h1,
+.section-title,
+.world-card .label,
+.world-head .text h1,
+.catalog-section > h3,
+.play-title,
+.scene .instruction,
+.celebration h1,
+.balloon-reward h2,
+.album-hero h1,
+.dialog h2 {
+  font-family: var(--display-face);
+  font-weight: 900;
+}
+
+.brand {
+  color: #225a62;
+  letter-spacing: -.025em;
+}
+
+.brand-star {
+  background: linear-gradient(150deg, #ffea8c, #ffc451);
+  border: 2px solid #fff5cc;
+  box-shadow: 0 3px 0 #dea447, 0 5px 12px #9c6c2c24;
+}
+
+.icon-btn,
+.pill,
+.secondary {
+  background: #fffdf8;
+  box-shadow: inset 0 0 0 1px #e7d6ba, 0 4px 0 #e2cfad, 0 7px 13px #8d663012;
+}
+
+button:focus-visible {
+  outline-color: #176272;
+  outline-offset: 4px;
+}
+
+.primary {
+  color: #4e3218;
+  background: linear-gradient(150deg, #ffdb7c, #ffb644);
+  box-shadow: inset 0 0 0 1px #fff0b3, 0 5px 0 #be771f, 0 9px 14px #8f4c2824;
+}
+
+.icon-btn:active,
+.pill:active,
+.primary:active,
+.secondary:active,
+.catalog-filters button:active,
+.catalog-card:active {
+  box-shadow: inset 0 0 0 1px #9c784848;
+}
+
+/* The cover and world cards use the original storybook illustrations. */
+.hero {
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  min-height: clamp(280px, 32vw, 415px);
+  background: #fbeac7;
+  border-color: #fff9ec;
+}
+
+.hero-copy {
+  padding: clamp(22px, 4.2vw, 58px);
+}
+
+.hero h1 {
+  color: #22575c;
+  font-size: clamp(44px, 7vw, 92px);
+  line-height: .97;
+  letter-spacing: -.05em;
+}
+
+.hero p {
+  color: #415467;
+  max-width: 28ch;
+}
+
+.hero-art {
+  min-height: 100%;
+  background: #fbeac7;
+}
+
+.hero-art img {
+  object-position: 50% 62%;
+  mix-blend-mode: normal;
+}
+
+.hero-art::after {
+  background: linear-gradient(90deg, #fbeac7 0, #fbeac7dc 4%, #fbeac740 15%, transparent 26%);
+}
+
+.section-title {
+  color: #223d50;
+  letter-spacing: -.035em;
+}
+
+.world-grid {
+  gap: clamp(12px, 1.7vw, 22px);
+}
+
+.world-card {
+  border-color: #fffaf2;
+  border-radius: 25px;
+  background: var(--soft);
+}
+
+.world-card .art {
+  width: 100%;
+  height: clamp(120px, 16vw, 215px);
+}
+
+.world-card .art img {
+  object-position: 50% 47%;
+}
+
+.world-card:is([data-world="1"], [data-world="6"], [data-world="7"]) .art img {
+  object-position: 50% 27%;
+}
+
+.world-card[data-world="8"] .art img {
+  object-position: 50% 61%;
+}
+
+.world-card .label {
+  flex: 1;
+  width: 100%;
+  gap: 6px;
+  align-items: center;
+  padding: 12px 10px 13px 13px;
+  background: linear-gradient(165deg, var(--soft), #fffaf0d4);
+  box-shadow: inset 0 3px 0 var(--world);
+}
+
+.world-card .label small {
+  color: #485869;
+}
+
+.world-card .arrow {
+  color: #2b4a59;
+  width: 32px;
+  height: 32px;
+  background: #fffdf8;
+  box-shadow: 0 2px 0 #ad8a5930;
+}
+
+.world-card .world-badge {
+  background: #fff9edee;
+  box-shadow: 0 2px 0 #614f4433, 0 4px 9px #47322329;
+  border-radius: 13px;
+  padding: 3px 5px;
+  font-size: clamp(20px, 2.5vw, 28px);
+}
+
+@media (orientation: landscape) and (min-width: 900px) and (max-height: 850px) {
+  .page:has(> .hero) {
+    gap: 16px;
+  }
+
+  .hero {
+    min-height: 310px;
+  }
+
+  .hero-copy {
+    padding-block: 27px;
+  }
+
+  .hero h1 {
+    font-size: clamp(50px, 6.4vw, 74px);
+  }
+
+  .hero p {
+    margin-bottom: 18px;
+  }
+
+  .world-card .art {
+    height: clamp(130px, 14.5vw, 158px);
+  }
+}
+
+@media (hover: none) {
+  .world-card:hover,
+  .album-card:hover {
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .world-card:hover .label {
+    background: linear-gradient(165deg, var(--soft), #fff);
+  }
+
+  .primary:hover {
+    background: linear-gradient(150deg, #ffe59b, #ffbf54);
+  }
+
+  .catalog-card:hover {
+    border-color: var(--world);
+  }
+}
+
+@media (min-width: 681px) and (max-width: 850px) {
+  .world-card .label {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar .icon-btn {
+    min-width: 44px;
+  }
+
+  .hero {
+    min-height: 249px;
+    grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+  }
+
+  .hero-copy {
+    padding: 18px 4px 18px 17px;
+  }
+
+  .hero h1 {
+    font-size: clamp(33px, 7.5vw, 51px);
+  }
+
+  .hero .primary {
+    min-height: 48px;
+    padding: 10px 14px;
+  }
+
+  .hero-art img {
+    object-position: 48% 64%;
+  }
+}
+
+/* Browsing keeps groups and filters separate from individual play cards. */
+.world-head,
+.catalog-page .world-head {
+  background: linear-gradient(110deg, var(--soft), #fff7e8);
+  border-color: #fffaf2;
+  border-radius: 26px;
+}
+
+.catalog-page .world-head .picture {
+  background: var(--soft);
+}
+
+.catalog-page .picture img {
+  object-position: 50% 55%;
+}
+
+.catalog-heading > span {
+  color: #41546b;
+  background: #fffaf0;
+  border: 1px solid #e9d8bd;
+}
+
+.catalog-filters {
+  padding-bottom: 7px;
+  border-bottom: 1px solid #e7d7bc;
+}
+
+.catalog-filters button {
+  color: #30485b;
+  background: #fffdf8;
+  border: 1px solid #e4d4bf;
+  box-shadow: 0 3px 0 #e2d2b7;
+}
+
+.catalog-filters button.current {
+  color: #244456;
+  background: var(--soft);
+  border-color: var(--world);
+  box-shadow: inset 0 0 0 1px var(--world), 0 3px 0 var(--world);
+}
+
+.catalog-section > h3 {
+  color: #284f60;
+}
+
+.games-grid .catalog-card {
+  justify-content: flex-start;
+  border: 2px solid #fffaf0;
+  min-height: 164px;
+  padding: 13px 9px 11px;
+  gap: 10px;
+  background: linear-gradient(145deg, #fffefa, #fffaf3);
+  box-shadow: inset 0 0 0 1px #eadaaa76, 0 4px 0 #d6bd9e6b, 0 8px 16px #87633b13;
+  font-size: clamp(16px, 2.05vw, 22px);
+  overflow-wrap: anywhere;
+}
+
+.catalog-card .game-emblem {
+  width: clamp(59px, 8vw, 84px);
+  height: clamp(59px, 8vw, 84px);
+  font-size: clamp(34px, 5.2vw, 56px);
+  border: 2px solid #fff;
+  border-radius: 23px;
+  box-shadow: inset 0 0 0 1px #fff7, 0 3px 0 var(--world);
+}
+
+.catalog-card .game-emblem .sprite,
+.catalog-card .game-emblem .token-shape {
+  font-size: clamp(34px, 5.2vw, 56px);
+}
+
+.catalog-card .catalog-card-name {
+  flex: 1;
+}
+
+.catalog-card .catalog-card-name small {
+  color: #586477;
+}
+
+.catalog-card .done {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: var(--soft);
+  color: #246171;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+@media (min-width: 761px) and (max-width: 849px) {
+  .catalog-page .games-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Keep activity targets and board positions controlled by their own styles. */
+.play-title {
+  min-width: 0;
+  flex: 1;
+  color: #294456;
+  overflow-wrap: anywhere;
+}
+
+.play-right {
+  flex: 0 0 auto;
+}
+
+.play-progress .dot {
+  background: #cdd4d8;
+  box-shadow: 0 2px 0 #99a6b0;
+}
+
+.play-progress .dot.filled {
+  background: #ffcd51;
+  box-shadow: 0 2px 0 #c88c24;
+}
+
+.scene {
+  border-color: #fffdf7;
+}
+
+.scene::before {
+  opacity: .68;
+  background-image: linear-gradient(0deg, var(--soft) 4%, #fff9efaa 86%), var(--scene-url);
+}
+
+.scene::after {
+  background: radial-gradient(ellipse at 50% 48%, #fff9eebd 9%, #fffaf0ae 44%, transparent 79%);
+}
+
+.scene .instruction {
+  color: #243951;
+  text-wrap: balance;
+}
+
+.scene .hint {
+  color: #344d61;
+  background: #fffdf5ec;
+  box-shadow: inset 0 0 0 1px #bea18340, 0 3px 0 #a68d5c24;
+}
+
+.scene .mascot-button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* The reward keeps the balloon field and next action on the same page. */
+.reward-celebration {
+  background:
+    radial-gradient(ellipse at 10% 80%, var(--soft), transparent 57%),
+    linear-gradient(140deg, #fff3d3, #fffaf1);
+  border-color: #fffdf5;
+}
+
+.reward-celebration .reward-congrats h1 {
+  color: #235d61;
+  letter-spacing: -.046em;
+}
+
+.reward-celebration .reward-congrats .celebration-mascot {
+  object-fit: contain;
+}
+
+.balloon-reward {
+  background: #fffdf8;
+  border-color: #fff;
+  box-shadow: inset 0 0 0 1px #eddfc5, 0 4px 0 #bd9e6333;
+}
+
+.reward-count {
+  color: #345c6b;
+}
+
+.reward-more:not([hidden]),
+.celebration-actions .secondary {
+  min-height: 44px;
+}
+
+.reward-more:not([hidden]) {
+  box-shadow: inset 0 0 0 1px #e8d9bf, 0 3px 0 #dcc5a2;
+}
+
+.album-hero,
+.album-card,
+.dialog {
+  border-color: #fffdf5;
+  box-shadow: var(--shadow);
+}
+
+.album-hero {
+  background: linear-gradient(136deg, #ffebad, #fff8e9 60%, #e5f2da);
+}
+
+.album-hero h1 {
+  color: #6b4c20;
+}
+
+.album-state {
+  color: #49605d;
+}
+
+.dialog-overlay {
+  background: #23354d9e;
+}
+
+.dialog {
+  border: 2px solid #fffdf5;
+  background: #fff9eb;
+  box-shadow: 0 18px 60px #152d4b42;
+}

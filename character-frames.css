@@ -1,0 +1,28 @@
+/* Keep the original touch target and fit two square cells around a shared baseline. */
+.play-page .pose-frame.has-frames { animation: none; }
+.pose-frame.has-frames > span { display: none; }
+.pose-frame .cast {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1.48;
+}
+@supports (height: 1cqh) {
+  .pose-frame .cast { width: min(100%, 148cqh); }
+}
+.cast .actor {
+  position: absolute;
+  bottom: 0;
+  height: 100%;
+  aspect-ratio: 1;
+  background: center / 400% 400% no-repeat;
+}
+.cast .stella { left: 0; background-image: url("assets/stella-frames.png"); }
+.cast .capi { right: 0; height: 79%; background-image: url("assets/capi-frames.png"); }
+@media (prefers-reduced-motion: no-preference) {
+  .cast .capi.pop-hop { animation: capi-pop .48s ease-out; }
+}
+@keyframes capi-pop {
+  38% { transform: translateY(-14%) rotate(4deg); }
+  78% { transform: translateY(0) rotate(-2deg); }
+}

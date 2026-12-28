@@ -1,0 +1,255 @@
+(() => {
+  'use strict';
+
+  const settings = {sound:true, voice:true};
+  const recent = new Map();
+  const active = new Set();
+  const mixLevel = .52;
+  let context, effects, noiseBuffer;
+  let voiceRequest, voiceTimer;
+  let speaking = false;
+
+  function updateMix() {
+    if (!effects) return;
+    const now = context.currentTime;
+    const level = settings.sound ? mixLevel * (speaking ? .32 : 1) : 0;
+    effects.gain.cancelScheduledValues(now);
+    if (!settings.sound) effects.gain.setValueAtTime(0, now);
+    else effects.gain.setTargetAtTime(level, now, .018);
+  }
+
+  function stopEffects() {
+    for (const source of active) {
+      try { source.stop(); } catch {}
+    }
+    recent.clear();
+  }
+
+  function configure(next = {}) {
+    if (typeof next.sound === 'boolean') settings.sound = next.sound;
+    if (typeof next.voice === 'boolean' && settings.voice !== next.voice) {
+      settings.voice = next.voice;
+      if (!settings.voice) stopVoice();
+    }
+    updateMix();
+    if (!settings.sound) stopEffects();
+  }
+
+  function unlock() {
+    if (!settings.sound) return false;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return false;
+    try {
+      if (!context) {
+        context = new AudioContext();
+        effects = context.createGain();
+        effects.gain.value = mixLevel * (speaking ? .32 : 1);
+        effects.connect(context.destination);
+      }
+      if (context.state !== 'running') context.resume().catch(() => {});
+      return true;
+    } catch { return false; }
+  }
+
+  function connectSource(source, nodes, output) {
+    let input = source;
+    for (const node of nodes) {
+      input.connect(node);
+      input = node;
+    }
+    input.connect(output);
+    active.add(source);
+    source.onended = () => {
+      active.delete(source);
+      source.disconnect();
+      for (const node of nodes) node.disconnect();
+    };
+  }
+
+  function tone(output, time, frequency, length, {
+    type = 'sine', level = .21, end = frequency, attack = .01, floor = .0001
+  } = {}) {
+    const source = context.createOscillator();
+    const envelope = context.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(frequency,time);
+    if (end !== frequency) source.frequency.exponentialRampToValueAtTime(end,time+length);
+    envelope.gain.setValueAtTime(floor,time);
+    envelope.gain.exponentialRampToValueAtTime(level,time+attack);
+    envelope.gain.exponentialRampToValueAtTime(floor,time+length);
+    connectSource(source,[envelope],output);
+    source.start(time);
+    source.stop(time+length+.01);
+  }
+
+  function texture(output, time, length, low, high, level, attack = .025) {
+    if (!noiseBuffer) {
+      noiseBuffer = context.createBuffer(1,context.sampleRate * 2,context.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const source = context.createBufferSource();
+    const lowpass = context.createBiquadFilter();
+    const highpass = context.createBiquadFilter();
+    const envelope = context.createGain();
+    source.buffer = noiseBuffer;
+    lowpass.type = 'lowpass';
+    lowpass.frequency.value = high;
+    highpass.type = 'highpass';
+    highpass.frequency.value = low;
+    envelope.gain.setValueAtTime(.0001,time);
+    envelope.gain.exponentialRampToValueAtTime(level,time+attack);
+    envelope.gain.exponentialRampToValueAtTime(.0001,time+length);
+    connectSource(source,[highpass,lowpass,envelope],output);
+    source.start(time,Math.random() * (noiseBuffer.duration-length),length);
+  }
+
+  // Isolated sound cues also keep the listening activities usable without a sample file.
+  const sounds = {
+    good(t,n) { n(630,.17); n(910,.23,.08,{level:.16}); },
+    gentle(t,n) { n(430,.29,0,{end:325,attack:.023,level:.16}); },
+    pop(t,n) { t(.091,180,2100,.26,0,.004); n(320,.11,0,{end:143,level:.16}); },
+    finish(t,n) { n(510,.33); n(765,.29,.10,{level:.16}); n(1020,.43,.18,{level:.14}); },
+    tap(t,n) { n(585,.088,0,{end:450,level:.10,attack:.005}); },
+    place(t,n) { t(.098,160,1300,.17,0,.008); n(350,.13,.019,{end:260,level:.18}); },
+    bubble(t,n) { n(420,.14,0,{end:740,level:.17}); t(.055,480,1900,.17,.066,.007); },
+    slide(t,n) { t(.22,200,1400,.17,0,.053); n(320,.20,0,{end:425,level:.07,attack:.043}); },
+    rain(t) {
+      t(.62,350,2600,.15,0,.062);
+      t(.056,1100,4600,.29,.07,.005);
+      t(.049,900,3300,.24,.24,.004);
+      t(.057,1300,4700,.25,.39,.005);
+    },
+    waves(t) { t(1.13,85,440,.66,0,.40); t(.48,315,1900,.23,.41,.19); },
+    wind(t) { t(.89,145,980,.32,0,.32); t(.56,470,1700,.12,.13,.23); },
+    shaker(t) { t(.17,900,4900,.58,0,.018); t(.19,740,4100,.55,.192,.025); },
+    drum(t,n) { n(150,.32,0,{end:50,level:.41,attack:.006}); t(.09,180,1850,.22,0,.005); },
+    bird(t,n) {
+      n(1110,.102,0,{end:1715,level:.21});
+      n(1550,.12,.109,{end:1210,level:.20});
+      n(1320,.19,.28,{end:1920,level:.18});
+    },
+    bell(t,n) { n(770,.72); n(1344,.53,0,{level:.085}); n(2320,.26,0,{level:.046}); },
+    piano(t,n) { n(330,.57,0,{type:'triangle',level:.25}); n(661,.31,0,{level:.08}); n(998,.18,0,{level:.06}); },
+    flute(t,n) { n(587,.68,0,{end:596,level:.24,attack:.12}); n(1175,.45,.02,{attack:.097,level:.039}); t(.41,980,2200,.065,0,.07); },
+    xylophone(t,n) { n(698,.29,0,{level:.26,attack:.004}); n(1930,.13,0,{level:.10,attack:.005}); }
+  };
+
+  function play(kind, options = {}) {
+    if (!Object.hasOwn(sounds,kind) || !unlock()) return false;
+    const now = context.currentTime;
+    if (now - (recent.get(kind) ?? -1) < .066) return true;
+    const output = context.createGain();
+    output.gain.value = Number.isFinite(options.volume) ? Math.max(0,Math.min(1,options.volume)) : 1;
+    output.connect(effects);
+    recent.set(kind,now);
+
+    try {
+      sounds[kind](
+        (length,low,high,level,delay = 0,attack) => texture(output,now+delay,length,low,high,level,attack),
+        (frequency,length,delay = 0,options) => tone(output,now+delay,frequency,length,options)
+      );
+      return true;
+    } catch { return false; }
+    finally {
+      window.setTimeout(() => output.disconnect(),1600);
+    }
+  }
+
+  function markSpeaking(value) {
+    if (speaking === value) return;
+    speaking = value;
+    updateMix();
+    window.dispatchEvent(new CustomEvent('stella:voice',{detail:{speaking}}));
+  }
+
+  function clearVoiceRequest() {
+    window.clearTimeout(voiceTimer);
+    voiceRequest = null;
+  }
+
+  function stopVoice() {
+    clearVoiceRequest();
+    try { window.StellaNative?.stopSpeaking?.(); } catch {}
+    try { window.speechSynthesis?.cancel(); } catch {}
+    markSpeaking(false);
+  }
+
+  function localPortugueseVoice(synth) {
+    const available = synth.getVoices().filter(voice => voice.localService !== false);
+    const language = voice => voice.lang.toLowerCase().replace('_','-');
+    return available.find(voice => language(voice) === 'pt-br' && voice.default)
+      || available.find(voice => language(voice) === 'pt-br')
+      || available.find(voice => language(voice).split('-')[0] === 'pt');
+  }
+
+  function voiceAvailable() {
+    if (nativeVoice()) return true;
+    try {
+      return !!window.speechSynthesis && !!window.SpeechSynthesisUtterance && !!localPortugueseVoice(window.speechSynthesis);
+    } catch { return false; }
+  }
+
+  function nativeVoice() {
+    try {
+      const native = window.StellaNative;
+      if (native?.speak && (!native.isReady || native.isReady())) return native;
+    } catch {}
+  }
+
+  function speak(text, nextSettings = settings, force = false) {
+    const message = String(text || '');
+    if ((!nextSettings.voice && !force) || !message.trim()) return false;
+    stopVoice();
+    const timeLimit = Math.max(2800,message.length * 115 + 1600);
+    const native = nativeVoice();
+    if (native) {
+      try {
+        if (native.speak(message) !== false) {
+          // The native bridge accepts a request without a completion callback.
+          voiceTimer = window.setTimeout(() => markSpeaking(false),timeLimit);
+          markSpeaking(true);
+          return true;
+        }
+      } catch {}
+    }
+
+    try {
+      const synth = window.speechSynthesis;
+      if (!synth || !window.SpeechSynthesisUtterance) return false;
+      const voice = localPortugueseVoice(synth);
+      if (!voice) return false;
+      const line = new window.SpeechSynthesisUtterance(message);
+      line.voice = voice;
+      line.lang = voice.lang;
+      line.rate = .88;
+      line.pitch = 1.03;
+      line.volume = .94;
+      const finish = () => {
+        if (voiceRequest !== line) return;
+        clearVoiceRequest();
+        markSpeaking(false);
+      };
+      const expire = () => {
+        if (voiceRequest === line) stopVoice();
+      };
+      line.onend = finish;
+      line.onerror = finish;
+      line.onstart = () => {
+        if (voiceRequest !== line || speaking) return;
+        window.clearTimeout(voiceTimer);
+        voiceTimer = window.setTimeout(expire,timeLimit);
+        markSpeaking(true);
+      };
+      voiceRequest = line;
+      voiceTimer = window.setTimeout(expire,3000);
+      synth.speak(line);
+      return true;
+    } catch {
+      stopVoice();
+      return false;
+    }
+  }
+
+  window.STELLA_AUDIO = {configure,unlock,play,speak,stopVoice,voiceAvailable};
+})();

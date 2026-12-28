@@ -1,0 +1,3 @@
+/* The illustrated frame remains visible until both cutout rigs mount. */
+.cast .actor.rig-live { background-image: none; }
+.cast .rig-canvas { pointer-events: none; }
