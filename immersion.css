@@ -1,4 +1,22 @@
 /* One illustrated stage from the title screen through play. */
+.dialog.audio-settings {
+  width:min(100%,465px);max-height:calc(100vh - 48px);
+  max-height:calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;overscroll-behavior:contain;padding:clamp(14px,3vmin,28px);
+  display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
+}
+.audio-settings h2,.audio-settings p {margin:0}
+.audio-settings p {font-size:14px}
+.audio-settings label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;text-align:left;color:#275364;font-weight:800}
+.audio-settings select {
+  width:100%;min-height:48px;padding:8px 10px;border-radius:14px;
+  font:inherit;font-size:16px;color:#194866;background:white;border:2px solid #b4dadd;
+}
+.audio-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.audio-settings .setting {min-height:48px;margin:0;padding:10px 4px;text-align:center;color:#234c67;font-size:16px}
+.audio-settings .setting[aria-pressed="true"] {background:#d2f6ee;box-shadow:0 4px #84cfc3}
+.audio-settings .setting[aria-pressed="false"] {background:#ece9e5}
+.audio-settings .primary {justify-self:center;min-height:48px}
 .page.play-page[data-land] {
   position:relative;isolation:isolate;max-width:none;overflow:hidden;
   padding:0;gap:0;background:#7edbfd;

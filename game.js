@@ -6,7 +6,7 @@
   const cfgKey = 'stella-capi-settings-v1';
   const read = (k,f) => { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } };
   const save = (k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch {} };
-  let progress = read(key,{}), settings = {...{sound:true,voice:true},...read(cfgKey,{})};
+  let progress = read(key,{}), settings = {...{sound:true,voice:true,voiceId:'',delivery:'playful'},...read(cfgKey,{})};
   let state = {screen:'home'}, audioCtx, feedbackTimer, transitionTimer, drag;
   const audio=window.STELLA_AUDIO, motion=window.STELLA_MOTION, friends=window.STELLA_FRIENDS, scenes=window.STELLA_SCENES;
   audio?.configure(settings);
@@ -19,12 +19,12 @@
   const theme = w => `--world:${w.color};--soft:${w.bg};--scene-url:url('${asset(w,w.id===8?1:2)}')`;
   const esc = str => String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const extensions=[window.STELLA_V3,window.STELLA_MVP_A,window.STELLA_MVP_FIND,window.STELLA_MVP_CLEAN,window.STELLA_MVP_B].filter(Boolean);
-  const v3ctx=()=>({state,app,token,tile,esc,step,render:renderPlay,feedback,wrong,say,playSignal,cue,shuffle,scene:(kind,button,detail={})=>scenes?.signal(app,state,kind,button,detail)});
+  const v3ctx=()=>({state,app,token,tile,esc,step,render:renderPlay,feedback,wrong,say:text=>say(window.STELLA_NARRATION.instruction(state,text)),playSignal,cue,shuffle,scene:(kind,button,detail={})=>scenes?.signal(app,state,kind,button,detail)});
   function announce(msg){live.textContent=''; requestAnimationFrame(()=>{live.textContent=msg;});}
-  function say(text, force=false){
+  function say(text, force=false, mood=''){
     if ((!settings.voice && !force) || !text) return;
     try {
-      if(audio?.speak){audio.speak(text,settings,force);return;}
+      if(audio?.speak){audio.speak(text,settings,force,mood);return;}
       if(window.StellaNative?.speak){if(!window.StellaNative.isReady||window.StellaNative.isReady())window.StellaNative.speak(text);return;}
       if(!window.speechSynthesis || !window.SpeechSynthesisUtterance)return;
       speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='pt-BR';u.rate=.86;u.pitch=1.13;
@@ -41,6 +41,8 @@
   }
   function playSignal(kind){
     if(!settings.sound)return false;
+    // The child needs to hear the clue or instrument on the very first tap.
+    stopVoice();
     if(cue(kind))return true;
     try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return false;audioCtx??=new Ctx();audioCtx.resume();const t=audioCtx.currentTime;
       // Short original, isolated listening cues. No songs or recorded third-party audio.
@@ -54,6 +56,7 @@
   function controls(){return `<div class="controls"><button class="pill album-button" data-action="album" aria-label="Abrir álbum: ${stars()} brincadeiras concluídas">⭐ ${stars()}</button><button class="icon-btn" data-action="settings" aria-label="Configurações">⚙</button></div>`;}
   function header(back=false){return `<header class="topbar"><div class="brand">${back?'<button class="icon-btn" data-action="back" aria-label="Voltar">←</button>':'<span class="brand-star" aria-hidden="true">⭐</span>'}<span>Stella &amp; Capi</span></div>${controls()}</header>`;}
   const book=window.STELLA_BOOK;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
   const bookKey='stella-capi-book-v1';
   const bookmark=read(bookKey,{});
   const done=(w,i)=>Boolean(progress[wKey(w,i)]);
@@ -76,7 +79,7 @@
     const chapter=book.locate(w,recommended(w));
     app.innerHTML=book.map({w,esc,token,done,chapter,fromAlbum,last:bookmark[w.id]});
     window.scrollTo(0,0);
-    say(STORY_WORDS[w.id].opening);
+    say(STORY_WORDS[w.id].opening,false,'story');
   }
   function showChapter(w,chapter,page,dir=0){
     cancelTimers();
@@ -87,7 +90,7 @@
     state={screen:'chapter',world:w,chapter,page,fromAlbum:state.fromAlbum};
     app.innerHTML=book.chapterPage({w,esc,token,done,chapter,page,dir});
     window.scrollTo(0,0);
-    say(dir?ch.indexes.slice(page*3,page*3+3).map(i=>w.games[i].title).join('. '):ch.invite);
+    if(!dir)say(ch.invite,false,'story');
   }
   function turn(dir){
     if(state.screen==='home'){
@@ -122,7 +125,7 @@
     }
     if(a==='start'||a==='enter-world'){
       const target=w||cover;
-      startGame(recommended(target),target,null,true);return true;
+      startGame(recommended(target),target,null);return true;
     }
     if(screen==='chapter'&&d.game!==undefined){
       startGame(Number(d.game),w,{chapter,page:state.page});return true;
@@ -134,7 +137,7 @@
         goHome();say(STORY_WORDS[cover.id].opening);
       }else{
         const next=book.route(w)[chapter+1];
-        startGame(next.indexes[0],w,null,true);
+        startGame(next.indexes[0],w,null);
       }
       return true;
     }
@@ -177,7 +180,7 @@
     return true;
   }
   window.stellaBack=back;
-  function startGame(index,w=state.world,origin=state.origin,guided=false){
+  function startGame(index,w=state.world,origin=state.origin){
     cancelTimers();
     const g=w.games[index];if(!g)return;
     const chapter=book.locate(w,index);
@@ -198,8 +201,11 @@
       case 'toggle':state.total=g.rounds.length;state.preview=g.items[g.startIndex??1].label;break;
     }
     prepareRound();renderPlay();window.scrollTo(0,0);
-    const part=book.route(w)[chapter];
-    say(guided&&g.progressId===part.lead?part.invite+' '+prompt():prompt());
+    sayInstruction();
+  }
+  function sayInstruction(){
+    const text=window.STELLA_NARRATION.instruction(state,prompt());
+    say(text,false,'play');
   }
   function prepareRound(){const g=state.game;if(g.mode==='pattern'){
     const [a,b]=shuffle(g.items);const base=g.sequence?.map(i=>g.items[i])||[a,b];const len=g.lengths?.[state.round]??4+state.round%2;const row=Array.from({length:len+1},(_,i)=>base[i%base.length]);const answer=row[len];state.pattern={shown:row.slice(0,len),answer,opts:shuffle([answer,...shuffle(g.items.filter(x=>x.label!==answer.label)).slice(0,2)])};
@@ -281,12 +287,12 @@
   const rewardTotal=12;
   function rewardBalloons(){return Array.from({length:rewardTotal},(_,i)=>{const [color,shade,name]=rewardColors[i%rewardColors.length];return `<button class="reward-balloon" data-reward-balloon="${i}" aria-label="Estourar balão ${name} ${i+1}" style="--balloon:${color};--balloon-shade:${shade};--float-delay:${-i*.23}s"><span class="balloon-art" aria-hidden="true"><span class="balloon-body"></span><span class="balloon-knot"></span><span class="balloon-string"></span></span><span class="balloon-pop-star" aria-hidden="true">✦</span></button>`;}).join('');}
   function popSound(){if(!settings.sound||cue('pop'))return;try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audioCtx??=new Ctx();audioCtx.resume();const t=audioCtx.currentTime,n=Math.ceil(audioCtx.sampleRate*.09),buffer=audioCtx.createBuffer(1,n,audioCtx.sampleRate),samples=buffer.getChannelData(0);for(let i=0;i<n;i++)samples[i]=(Math.random()*2-1)*Math.exp(-i/(n*.14));const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();source.buffer=buffer;filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.18,t);source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start();}catch{}}
-  function popRewardBalloon(button){if(state.screen!=='finish'||button.disabled)return;button.disabled=true;button.classList.add('balloon-popped');button.setAttribute('aria-label','Balão estourado');state.rewardPopped++;popSound();burst(button);motion?.onRewardPop?.(app,state);const count=app.querySelector('.reward-count');count.textContent=`${state.rewardPopped}/${rewardTotal}`;if(state.rewardPopped===rewardTotal){app.querySelector('[data-action="more-balloons"]').hidden=false;count.textContent='Todos estourados!';announce('Estourou todos os balões!');say('Estourou todos os balões!');}}
+  function popRewardBalloon(button){if(state.screen!=='finish'||button.disabled)return;button.disabled=true;button.classList.add('balloon-popped');button.setAttribute('aria-label','Balão estourado');state.rewardPopped++;popSound();burst(button);motion?.onRewardPop?.(app,state);const count=app.querySelector('.reward-count');count.textContent=`${state.rewardPopped}/${rewardTotal}`;if(state.rewardPopped===rewardTotal){app.querySelector('[data-action="more-balloons"]').hidden=false;count.textContent='Todos estourados!';announce('Estourou todos os balões!');say('Eba! Estourou tudinho!',false,'cheer');}}
   function resetRewardBalloons(){if(state.screen!=='finish')return;state.rewardPopped=0;app.querySelector('.reward-balloon-field').innerHTML=rewardBalloons();app.querySelector('.reward-count').textContent=`0/${rewardTotal}`;app.querySelector('[data-action="more-balloons"]').hidden=true;announce('Mais balões!');}
   function finish(){if(state.screen!=='play')return;STELLA_GUIDE.stop();const {world:w,index,game:g,origin,chapter}=state;const ending=book.route(w)[chapter].ending;scenes?.reset();motion?.reset();friends?.reset?.();progress[wKey(w,index)]=true;save(key,progress);state={screen:'finish',world:w,index,game:g,origin,fromAlbum:state.fromAlbum,chapter,rewardPopped:0};
-    app.innerHTML=`<main class="page play-page reward-land" style="${theme(w)}">${STELLA_LANDSCAPE.draw(w.id)}${header(true)}<section class="celebration reward-celebration"><div class="reward-congrats"><div class="stars" aria-hidden="true">⭐ ⭐ ⭐</div><h1>Parabéns!</h1><img class="celebration-mascot" src="assets/mascot.png" alt="Stella e Capi comemorando"><p>${esc(ending)}</p></div><div class="balloon-reward" aria-label="Brincadeira de comemoração"><h2>Estoure os balões!</h2><div class="reward-balloon-field">${rewardBalloons()}</div><div class="reward-bottom"><span class="reward-count" aria-live="polite">0/${rewardTotal}</span><button class="reward-more" data-action="more-balloons" hidden>Mais balões!</button></div></div><div class="celebration-actions"><button class="primary" data-action="next">▶ ${chapter===4?'Outra história':'Próxima parada'}</button><button class="secondary" data-action="replay">↻ Jogar de novo</button><button class="secondary" data-action="back">Outras brincadeiras</button></div></section></main>`;motion?.onFinish(app,state);friends?.onFinish?.(app,state);cue('finish');confetti();say(ending+' Vamos estourar os balões?');window.scrollTo(0,0);
+    app.innerHTML=`<main class="page play-page reward-land" style="${theme(w)}">${STELLA_LANDSCAPE.draw(w.id)}${header(true)}<section class="celebration reward-celebration"><div class="reward-congrats"><div class="stars" aria-hidden="true">⭐ ⭐ ⭐</div><h1>Parabéns!</h1><img class="celebration-mascot" src="assets/mascot.png" alt="Stella e Capi comemorando"><p>${esc(ending)}</p></div><div class="balloon-reward" aria-label="Brincadeira de comemoração"><h2>Estoure os balões!</h2><div class="reward-balloon-field">${rewardBalloons()}</div><div class="reward-bottom"><span class="reward-count" aria-live="polite">0/${rewardTotal}</span><button class="reward-more" data-action="more-balloons" hidden>Mais balões!</button></div></div><div class="celebration-actions"><button class="primary" data-action="next">▶ ${chapter===4?'Outra história':'Próxima parada'}</button><button class="secondary" data-action="replay">↻ Jogar de novo</button><button class="secondary" data-action="back">Outras brincadeiras</button></div></section></main>`;motion?.onFinish(app,state);friends?.onFinish?.(app,state);cue('finish');confetti();say(ending,false,chapter===4?'cheer':'story');window.scrollTo(0,0);
   }
-  function wrong(button,msg='Vamos tentar outra vez!'){feedback(msg,button,false);state.misses=(state.misses||0)+1;if(state.misses<2)return;if(state.misses===2)say(msg);const s=state,g=s.game;let selector=extensions.map(x=>x.guide?.(s)).find(Boolean);
+  function wrong(button,msg='Vamos tentar outra vez!'){feedback(msg,button,false);state.misses=(state.misses||0)+1;if(state.misses<2)return;if(state.misses===2)say(msg==='Vamos tentar outra vez!'?'Quase lá! Vamos tentar juntinhos?':msg,false,'hint');const s=state,g=s.game;let selector=extensions.map(x=>x.guide?.(s)).find(Boolean);
     if(!selector){switch(g.mode){case 'match':if(s.selected!==null)selector=`[data-target="${s.selected}"]`;break;case 'collect':{const c=s.cards.find(c=>c.target&&!s.matched.includes(c.id));if(c)selector=`[data-collect="${c.id}"]`;break;}case 'choice':selector=`[data-answer="${g.rounds[s.round].answer}"]`;break;case 'count':selector=`[data-answer="${s.values[s.round]}"]`;break;case 'pattern':selector=`[data-answer="${s.pattern.opts.findIndex(v=>v.label===s.pattern.answer.label)}"]`;break;case 'puzzle':selector=`[data-answer="${s.missing[s.round]}"]`;break;case 'trail':selector=`[data-trail="${s.done}"]`;break;case 'toggle':selector=`[data-answer="${g.items.findIndex(v=>v.label===g.rounds[s.round])}"]`;break;}}
     if(selector){app.querySelectorAll('.guided').forEach(e=>e.classList.remove('guided'));app.querySelector(selector)?.classList.add('guided');}}
   function chooseTarget(id,button,drop){
@@ -319,15 +325,70 @@
     if(g.mode==='toggle')s.preview=g.items[id].label;
     renderPlay();
     if(s.done>=s.total){transitionTimer=setTimeout(finish,650);return;}
-    transitionTimer=setTimeout(()=>{if(state!==s)return;s.round++;s.busy=false;s.feedback='';s.coreFx=null;prepareRound();renderPlay();say(prompt());},610);
+    transitionTimer=setTimeout(()=>{if(state!==s)return;s.round++;s.busy=false;s.feedback='';s.coreFx=null;prepareRound();renderPlay();
+      if(['choice','toggle'].includes(g.mode))sayInstruction();
+      else if(s.round===1)say(({pattern:'E agora, qual vem depois?',puzzle:'E aqui, qual peça cabe?',count:'Quantos tem agora?'})[g.mode]||prompt());
+    },610);
   }
   function flip(id,button){const s=state;if(s.busy||s.matched.includes(id)||s.flips.includes(id))return;s.flips.push(id);s.coreFx={kind:'memory',ids:[id]};renderPlay();if(s.flips.length<2)return;
     const [a,b]=s.flips;s.busy=true;if(s.cards[a].pair===s.cards[b].pair){s.matched.push(a,b);s.flips=[];s.busy=false;s.coreFx={kind:'memory',ids:[a,b]};step(null,true,{message:'Encontrou um par!',sound:'good'});}else{feedback('Tente outro par!',null,false);transitionTimer=setTimeout(()=>{if(state!==s)return;s.flips=[];s.busy=false;s.feedback='';s.coreFx=null;renderPlay();},950);}
   }
-  function showSettings(){if(app.querySelector('.dialog-overlay'))return;const prev=document.activeElement;let voiceUnavailable=false;try{voiceUnavailable=audio?.voiceAvailable?!audio.voiceAvailable():!!window.StellaNative?.isReady&&!window.StellaNative.isReady();}catch{}
-    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="setting-title"><h2 id="setting-title">Configurações</h2><button class="setting" data-action="toggle-sound">${settings.sound?'🔊':'🔇'} Sons: ${settings.sound?'ligados':'desligados'}</button><button class="setting" data-action="toggle-voice">${settings.voice?'🗣️':'🔕'} Voz: ${settings.voice?'ligada':'desligada'}</button><button class="setting" data-action="test-sound">🔊 Testar som</button><button class="setting" data-action="test-voice">🗣️ Testar voz</button><p class="voice-warning" data-audio-result role="status" aria-live="polite" hidden></p>${voiceUnavailable?'<p class="voice-warning">A voz offline em português ainda não está disponível no dispositivo. As brincadeiras continuam funcionando.</p>':''}<p>Versão 0.13.0 · O progresso fica somente neste dispositivo. Não há cadastro, anúncios nem compras.</p><button class="primary" data-action="close-settings">Voltar</button></section></div>`);app.querySelector('[data-action="toggle-sound"]').focus();app.querySelector('.dialog-overlay')._previous=prev;
+  function fillVoices(){
+    const select=app.querySelector('[data-narrator]');
+    if(!select)return;
+    const voices=audio?.voiceOptions?.()||[];
+    const auto=voices.length?'Automática · '+voices[0].label:'Automática · português';
+    select.replaceChildren(new Option(auto,''));
+    for(const {id,label} of voices)select.add(new Option(label,id));
+    select.value=voices.some(v=>v.id===settings.voiceId)?settings.voiceId:'';
+    select.disabled=!settings.voice || !voices.length;
+    app.querySelector('[data-no-voice]').hidden=audio?.voiceAvailable?.()!==false;
   }
-  function closeSettings(){const el=app.querySelector('.dialog-overlay');if(el){const prev=el._previous;el.remove();prev?.focus();}}
+  window.speechSynthesis?.addEventListener?.('voiceschanged',fillVoices);
+  function showSettings(){
+    if(app.querySelector('.dialog-overlay'))return;
+    const prev=document.activeElement;
+    stopVoice();
+    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay">
+      <section class="dialog audio-settings" role="dialog" aria-modal="true" aria-labelledby="setting-title">
+        <h2 id="setting-title">Som e voz</h2>
+        <div class="audio-controls">
+          <button class="setting" data-action="toggle-sound" aria-pressed="${settings.sound}">${settings.sound?'🔊 Sons ligados':'🔇 Sons desligados'}</button>
+          <button class="setting" data-action="toggle-voice" aria-pressed="${settings.voice}">${settings.voice?'🗣️ Voz ligada':'🔕 Voz desligada'}</button>
+        </div>
+        <label>Voz do aparelho<select data-narrator></select></label>
+        <label>Jeito de falar<select data-delivery ${settings.voice?'':'disabled'}>
+          <option value="playful">Brincalhona</option>
+          <option value="soft">Calminha</option>
+          <option value="plain">Natural</option>
+        </select></label>
+        <div class="audio-controls">
+          <button class="setting" data-action="test-sound">Testar som</button>
+          <button class="setting" data-action="test-voice">Testar voz</button>
+        </div>
+        <p class="voice-warning" data-audio-result role="status" aria-live="polite" hidden></p>
+        <p class="voice-warning" data-no-voice hidden>Não encontrei uma voz em português neste aparelho. As brincadeiras continuam funcionando.</p>
+        <p>Versão 0.14.0 · As escolhas e as estrelas ficam neste aparelho.</p>
+        <button class="primary" data-action="close-settings">Voltar</button>
+      </section>
+    </div>`);
+    fillVoices();
+    app.querySelector('[data-delivery]').value=settings.delivery;
+    app.querySelector('[data-action="toggle-sound"]').focus({preventScroll:true});
+    app.querySelector('.dialog-overlay')._previous=prev;
+  }
+  app.addEventListener('change',e=>{
+    const choice=e.target;
+    if(!choice.matches('[data-narrator],[data-delivery]'))return;
+    settings[choice.matches('[data-narrator]')?'voiceId':'delivery']=choice.value;
+    audio?.configure(settings);
+    save(cfgKey,settings);
+    app.querySelector('[data-action=test-voice]').click();
+  });
+  function closeSettings(){
+    const el=app.querySelector('.dialog-overlay');
+    if(el){stopVoice();const prev=el._previous;el.remove();prev?.focus();}
+  }
   function dropZone(e){
     // Allow a small miss outside a plate, without favouring a correct answer.
     const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-target]');
@@ -369,19 +430,20 @@
       if(!result)return;
       result.hidden=false;
       if(a==='test-sound'){
+        stopVoice();
         if(!settings.sound){result.textContent='Ligue os sons para testar.';return;}
         const accepted=cue('finish');
         result.textContent=accepted?'Teste de som enviado. Você ouviu o sinal?':'Não foi possível iniciar o som.';
         setTimeout(()=>{if(result.isConnected&&audio?.status?.().audio==='blocked')result.textContent='O navegador bloqueou o som. Toque em Testar som novamente.';},700);
       }else{
         if(!settings.voice){result.textContent='Ligue a voz para testar.';return;}
-        const accepted=audio?.speak('Olá! Vamos brincar com Stella e Capi?',settings);
-        result.textContent=accepted?'Teste de voz enviado. Você ouviu a instrução?':'A voz em português não está disponível. Verifique as vozes do dispositivo.';
+        const accepted=audio?.speak('Psiu! Quem será que tá escondido no jardim?',settings,false,'story');
+        result.textContent=accepted?'Gostou dessa voz? A escolha já está salva.':'A voz em português não está disponível. Verifique as vozes do dispositivo.';
       }
       return;
     }
     if(a==='toggle-sound'||a==='toggle-voice'){const k=a.split('-')[1];settings[k]=!settings[k];audio?.configure(settings);if(k==='sound'&&settings.sound)cue('tap');if(!settings.voice)stopVoice();save(cfgKey,settings);closeSettings();showSettings();return;}
-    if(a==='back'){back();return;}if(a==='repeat'&&state.screen==='play'){motion?.onGuide?.(app,state);STELLA_GUIDE.schedule(app,state,true);say(prompt(),true);return;}if(a==='replay'){startGame(state.index);return;}
+    if(a==='back'){back();return;}if(a==='repeat'&&state.screen==='play'){motion?.onGuide?.(app,state);STELLA_GUIDE.schedule(app,state,true);sayInstruction();return;}if(a==='replay'){startGame(state.index);return;}
     if(d.world!==undefined){goWorld(d.world);return;}
     if(state.screen==='finish'){if(a==='more-balloons')resetRewardBalloons();else if(d.rewardBalloon!==undefined)popRewardBalloon(b);return;}
     if(state.screen!=='play'||state.busy)return;
@@ -396,7 +458,7 @@
     if(d.bubble!==undefined){const id=Number(d.bubble);if(!state.matched.includes(id)){state.matched.push(id);state.coreFx={kind:'bubble',id};step(b,true,{message:'Pop! Libertou um amigo!',sound:'pop'});}return;}
     if(d.countItem!==undefined&&state.game.mode==='count'){
       const id=Number(d.countItem),touched=state.countTouched;
-      if(!touched.includes(id)){touched.push(id);state.coreFx={kind:'count-touch',id};cue('tap');renderPlay();say(String(touched.length));}
+      if(!touched.includes(id)){touched.push(id);state.coreFx={kind:'count-touch',id};cue('tap');renderPlay();say(String(touched.length),false,'count');}
       return;
     }
     if(d.answer!==undefined){chooseAnswer(Number(d.answer),b);}

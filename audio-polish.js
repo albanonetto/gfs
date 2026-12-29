@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const settings = {sound:true, voice:true};
+  const settings = {sound:true, voice:true, voiceId:'', delivery:'playful'};
   const recent = new Map();
   const active = new Set();
   const mixLevel = .52;
@@ -38,6 +38,8 @@
   }
 
   function configure(next = {}) {
+    if (typeof next.voiceId === 'string') settings.voiceId=next.voiceId;
+    if (['playful','soft','plain'].includes(next.delivery)) settings.delivery=next.delivery;
     if (typeof next.sound === 'boolean') settings.sound = next.sound;
     if (typeof next.voice === 'boolean' && settings.voice !== next.voice) {
       settings.voice = next.voice;
@@ -248,12 +250,46 @@
     markSpeaking(false);
   }
 
+  const voiceKey = v => v.voiceURI || v.name || '';
+  const language = v => v.lang.toLowerCase().replace('_','-');
+  function portugueseVoices(synth) {
+    const quality = voice => {
+      const name = voice.name || '';
+      return (language(voice)==='pt-br' ? 100 : 0) +
+        (/premium|neural|natural/i.test(name) ? 20 : /enhanced|aprimorad|melhorad/i.test(name) ? 12 : 0) +
+        (voice.default ? 2 : 0);
+    };
+    return synth.getVoices().filter(v => v.localService!==false && language(v).split('-')[0]==='pt')
+      .sort((a,b) => quality(b)-quality(a));
+  }
+
+  function voiceOptions() {
+    try {
+      return portugueseVoices(window.speechSynthesis).filter(v=>voiceKey(v))
+        .map(v=>({id:voiceKey(v),label:(v.name || 'Português')+' · '+v.lang}));
+    } catch { return []; }
+  }
+
   function localPortugueseVoice(synth) {
-    const available = synth.getVoices().filter(voice => voice.localService !== false);
-    const language = voice => voice.lang.toLowerCase().replace('_','-');
-    return available.find(voice => language(voice) === 'pt-br' && voice.default)
-      || available.find(voice => language(voice) === 'pt-br')
-      || available.find(voice => language(voice).split('-')[0] === 'pt');
+    const available=portugueseVoices(synth);
+    return (settings.voiceId && available.find(v=>voiceKey(v)===settings.voiceId)) || available[0];
+  }
+
+  // Keep the original voice recognisable. Small shifts in tempo and pitch
+  // separate an invitation, a clue and a celebration without chopping up words.
+  function delivery(message, mood) {
+    const soft = settings.delivery==='soft';
+    if(settings.delivery==='plain')return {rate:.94,pitch:1};
+    const contour = mood==='hint' ? [-.06,-.04] :
+      mood==='count' ? [-.04,.01] :
+      mood==='cheer' ? [.05,.06] :
+      message.endsWith('?') ? [-.015,.055] :
+      mood==='story' ? [-.025,0] :
+      message.endsWith('!') ? [.02,.025] : [0,0];
+    return {
+      rate:(soft ? .84 : .92)+contour[0],
+      pitch:(soft?1.01:1.07)+contour[1]*(soft ? .55 : 1)
+    };
   }
 
   function voiceAvailable() {
@@ -272,7 +308,7 @@
     } catch {}
   }
 
-  function speak(text, nextSettings = settings, force = false) {
+  function speak(text, nextSettings = settings, force = false, mood = '') {
     const message = String(text || '');
     if ((!nextSettings.voice && !force) || !message.trim()) return false;
     stopVoice();
@@ -300,8 +336,9 @@
       const line = new window.SpeechSynthesisUtterance(message);
       if (voice) line.voice = voice;
       line.lang = voice?.lang || 'pt-BR';
-      line.rate = .88;
-      line.pitch = 1.03;
+      const style = delivery(message,mood);
+      line.rate = style.rate;
+      line.pitch = style.pitch;
       line.volume = .94;
       const finish = () => {
         if (voiceRequest !== line) return;
@@ -332,7 +369,7 @@
 
   function status() {
     return {mode:appleMobile ? 'media' : 'web-audio', audio:settings.sound ? audioState : 'muted',
-      context:context?.state || 'not-created', voiceAvailable:voiceAvailable(), speaking};
+      context:context?.state || 'not-created', delivery:settings.delivery, voiceAvailable:voiceAvailable(), speaking};
   }
-  window.STELLA_AUDIO = {configure,unlock,play,speak,stopVoice,voiceAvailable,status};
+  window.STELLA_AUDIO = {configure,unlock,play,speak,stopVoice,voiceAvailable,voiceOptions,status};
 })();
