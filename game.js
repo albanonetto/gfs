@@ -53,51 +53,137 @@
   function cancelTimers(){STELLA_GUIDE.stop();scenes?.reset();motion?.reset();friends?.reset?.();clearTimeout(feedbackTimer);clearTimeout(transitionTimer);stopVoice();cleanDrag();extensions.forEach(x=>x.cancelGesture?.());document.querySelectorAll('.spark-burst,.confetti-rain').forEach(e=>e.remove());}
   function controls(){return `<div class="controls"><button class="pill album-button" data-action="album" aria-label="Abrir álbum: ${stars()} brincadeiras concluídas">⭐ ${stars()}</button><button class="icon-btn" data-action="settings" aria-label="Configurações">⚙</button></div>`;}
   function header(back=false){return `<header class="topbar"><div class="brand">${back?'<button class="icon-btn" data-action="back" aria-label="Voltar">←</button>':'<span class="brand-star" aria-hidden="true">⭐</span>'}<span>Stella &amp; Capi</span></div>${controls()}</header>`;}
-  function home(){
-    app.innerHTML=`<main class="page meadow-home">
-      ${STELLA_LANDSCAPE.draw(1)}
-      <header class="topbar">${controls()}</header>
-      <section class="welcome">
-        <div><h1>Stella <span>&amp; Capi</span></h1>
-          <button class="primary" data-action="start"><span aria-hidden="true">▶</span> Brincar</button></div>
-        <img src="assets/mascot.png" alt="Stella e Capi" draggable="false">
-      </section>
-      <nav class="portals" aria-label="Escolha sua aventura">
-        ${WORLDS.map(w=>`<button class="portal" data-world="${w.id}" style="${theme(w)}" aria-label="${esc(w.title)}. ${w.games.filter((_,i)=>progress[wKey(w,i)]).length} de ${w.games.length} estrelas">
-          <img src="${asset(w)}" alt="" draggable="false">
-          <span>${esc(w.title)}</span></button>`).join('')}
-      </nav>
-    </main>`;
+  const book=window.STELLA_BOOK;
+  const bookKey='stella-capi-book-v1';
+  const bookmark=read(bookKey,{});
+  const done=(w,i)=>Boolean(progress[wKey(w,i)]);
+  const viewed={};
+  let cover=WORLDS.find(w=>w.id===bookmark.world)||WORLDS[0];
+  function recommended(w){
+    const chapters=book.route(w);
+    const last=w.games.findIndex(g=>g.progressId===bookmark[w.id]);
+    if(last>=0&&!done(w,last))return last;
+    const unseen=chapters.find(ch=>!ch.indexes.some(i=>done(w,i)));
+    return (unseen||chapters[0]).indexes[0];
   }
-  function gamePreview(w,g){
-    if(g.mode==='puzzle')return `<img src="${asset(w,g.page||2)}" alt="" class="preview-scene">`;
-    const v=g.target||g.token||g.items?.[0]||g.rounds?.[0]?.opts?.[0];
-    return v&&typeof v==='object'?token(v):GAME_ICONS[g.mode];
+  function home(dir=0){
+    app.innerHTML=book.home({w:cover,controls,esc,token,done,dir,last:bookmark[cover.id]});
   }
-  const catalogGroups=[
-    {id:'find',icon:'🔎',title:'Encontrar',modes:['collect','match','shadow','odd','memory','hidden']},
-    {id:'think',icon:'🧩',title:'Montar e aprender',modes:['puzzle','assemble','pattern','order','count','choice','sort']},
-    {id:'adventure',icon:'🚗',title:'Aventuras',modes:['trail','navigate','trace','journey','obstacle','story']},
-    {id:'create',icon:'🎨',title:'Criar e cuidar',modes:['decorate','paint','dig','grow','wash','care','cook','dress','toggle']},
-    {id:'sound',icon:'🎈',title:'Sons e gestos',modes:['sound','instruments','write','bubble']}
-  ];
-  const modeLabels={match:'Associação',memory:'Memória',puzzle:'Completar figura',decorate:'Decoração',paint:'Pintura',collect:'Seleção',count:'Contagem',trail:'Trilha',dig:'Descoberta',choice:'Escolha',pattern:'Sequências',toggle:'Transformação',order:'Ordenação',grow:'Cultivo',bubble:'Bolhas',sort:'Separação',navigate:'Navegação',trace:'Traçado',shadow:'Sombras',journey:'Viagem',odd:'Diferenças',hidden:'Esconde-esconde',assemble:'Montagem',wash:'Limpeza',care:'Cuidados',cook:'Receitas',dress:'Acessórios',sound:'Sons',instruments:'Instrumentos',write:'Pré-escrita',obstacle:'Desvios',story:'História'};
-  const worldFilters={};
-  function world(){const w=state.world,selected=worldFilters[w.id]||'all';
-    const rows=w.games.map((g,i)=>({g,i}));
-    const cards=rows=>rows.map(({g,i})=>`<button class="game-card catalog-card" data-game="${i}"><span class="game-emblem" aria-hidden="true">${gamePreview(w,g)}</span><span class="catalog-card-name">${esc(g.title)}<small>${esc(modeLabels[g.mode]||g.mode)}</small></span><span class="done">${progress[wKey(w,i)]?'⭐ Concluído':'▶ Brincar'}</span></button>`).join('');
-    const groups=catalogGroups.map(group=>({...group,rows:rows.filter(({g})=>group.modes.includes(g.mode)).sort((a,b)=>group.modes.indexOf(a.g.mode)-group.modes.indexOf(b.g.mode)||(a.g.variant||1)-(b.g.variant||1))})).filter(group=>group.rows.length);
-    app.innerHTML=`<main class="page catalog-page" style="${theme(w)}">${header(true)}<section class="world-head"><div class="text"><h1>${w.icon} ${esc(w.title)}</h1><p>${esc(w.description)}</p><button class="primary enter-world" data-action="enter-world">▶ Brincar</button></div><div class="picture"><img src="${asset(w,(w.id===3||w.id===8)?1:2)}" alt="Ilustração desta aventura"></div></section><div class="catalog-heading"><h2 class="section-title">Vamos jogar?</h2><span>${w.games.length} brincadeiras</span></div><nav class="catalog-filters" aria-label="Tipos de jogos"><button data-catalog-filter="all" class="${selected==='all'?'current':''}" aria-pressed="${selected==='all'}"><span>⭐</span> Todas</button>${groups.map(g=>`<button data-catalog-filter="${g.id}" class="${selected===g.id?'current':''}" aria-pressed="${selected===g.id}"><span>${g.icon}</span> ${esc(g.title)}</button>`).join('')}</nav><div class="catalog-sections">${groups.filter(g=>selected==='all'||selected===g.id).map(group=>`<section class="catalog-section"><h3><span>${group.icon}</span> ${esc(group.title)}</h3><div class="games-grid">${cards(group.rows)}</div></section>`).join('')}</div></main>`;
+  function showMap(w,fromAlbum=state.fromAlbum){
+    cancelTimers();
+    cover=w;
+    state={screen:'world',world:w,fromAlbum};
+    const chapter=book.locate(w,recommended(w));
+    app.innerHTML=book.map({w,esc,token,done,chapter,fromAlbum,last:bookmark[w.id]});
+    window.scrollTo(0,0);
+    say(STORY_WORDS[w.id].opening);
   }
-  function album(){cancelTimers();state={screen:'album'};const total=WORLDS.reduce((n,w)=>n+w.games.length,0);
-    app.innerHTML=`<main class="page album-page">${header(true)}<section class="album-hero"><img src="assets/mascot.png" alt="Stella e Capi"><div><h1>Meu álbum de estrelas</h1><p>${stars()} de ${total} brincadeiras concluídas. Cada aventura é uma nova estrela!</p><div class="album-meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${stars()}"><span style="width:${stars()/total*100}%"></span></div></div></section><div class="album-grid">${WORLDS.map(w=>{const n=w.games.filter((_,i)=>progress[wKey(w,i)]).length;return `<button class="album-card" data-world="${w.id}" style="${theme(w)}"><img src="${asset(w)}" alt=""><div><h2>${esc(w.title)}</h2><div class="album-stars" aria-label="${n} de ${w.games.length}">${w.games.map((_,i)=>`<span class="${progress[wKey(w,i)]?'earned':''}">★</span>`).join('')}</div><span class="album-state">${n===w.games.length?'Mundo completo!':`${n}/${w.games.length} estrelas`}</span></div></button>`;}).join('')}</div></main>`;window.scrollTo(0,0);say('Meu álbum de estrelas!');}
+  function showChapter(w,chapter,page,dir=0){
+    cancelTimers();
+    const ch=book.route(w)[chapter];
+    const id=w.id+'-'+chapter;
+    page=book.wrap(page??viewed[id]??0,Math.ceil(ch.indexes.length/3));
+    viewed[id]=page;
+    state={screen:'chapter',world:w,chapter,page,fromAlbum:state.fromAlbum};
+    app.innerHTML=book.chapterPage({w,esc,token,done,chapter,page,dir});
+    window.scrollTo(0,0);
+    say(dir?ch.indexes.slice(page*3,page*3+3).map(i=>w.games[i].title).join('. '):ch.invite);
+  }
+  function turn(dir){
+    if(state.screen==='home'){
+      cover=WORLDS[book.wrap(cover.id-1+dir,WORLDS.length)];
+      home(dir);
+      say(STORY_WORDS[cover.id].opening);
+    }else if(state.screen==='chapter')showChapter(state.world,state.chapter,state.page+dir,dir);
+    else return;
+    cue('slide');
+  }
+  function storyAction(a,d,b){
+    const {screen,world:w,chapter}=state;
+    if(d.turn){turn(Number(d.turn));return true;}
+    if(d.chapter!==undefined&&screen==='world'){cue('tap');showChapter(w,Number(d.chapter));return true;}
+    if(a==='open-map'){cue('tap');showMap(cover);return true;}
+    if(a==='narrate'||a==='greet'){
+      if(screen==='album'){say(albumPrompt);return true;}
+      const text=STORY_WORDS[(w||cover).id];
+      if(a==='greet'){
+        const current=app.querySelector('.story-stop.current');
+        const stop=Number(current.dataset.chapter);
+        const rect=b.getBoundingClientRect();
+        STELLA_LANDSCAPE.touch({target:b,clientX:rect.left+rect.width/2,clientY:rect.top},w.id);
+        cue('bubble');
+        say(text.chapters[stop].invite);
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          current.animate([{scale:1},{scale:1.08},{scale:1}],650);
+        }
+      }else say(screen==='chapter'?text.chapters[chapter].invite:text.opening);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)b.animate([{transform:'none'},{transform:'translateY(-8%) rotate(-6deg)'},{transform:'none'}],400);
+      return true;
+    }
+    if(a==='start'||a==='enter-world'){
+      const target=w||cover;
+      startGame(recommended(target),target,null,true);return true;
+    }
+    if(screen==='chapter'&&d.game!==undefined){
+      startGame(Number(d.game),w,{chapter,page:state.page});return true;
+    }
+    if(a==='next'&&screen==='finish'){
+      if(chapter===4){
+        cover=WORLDS[w.id%WORLDS.length];
+        bookmark.world=cover.id;save(bookKey,bookmark);
+        goHome();say(STORY_WORDS[cover.id].opening);
+      }else{
+        const next=book.route(w)[chapter+1];
+        startGame(next.indexes[0],w,null,true);
+      }
+      return true;
+    }
+    return false;
+  }
+  // Keep the touched page alive until the swipe ends so a tap never lands
+  // on a game from the next page. Native scrolling in dialogs stays intact.
+  let swipe;
+  app.addEventListener('pointerdown',e=>{
+    const sheet=e.target.closest('.story-home,.story-chapter');
+    if(sheet&&e.isPrimary&&e.button===0)swipe={sheet,id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  window.addEventListener('pointercancel',()=>{swipe=null;});
+  window.addEventListener('pointerup',e=>{
+    if(!swipe||swipe.id!==e.pointerId)return;
+    const {sheet,x,y}=swipe;swipe=null;
+    const dx=e.clientX-x;
+    if(!sheet.isConnected||Math.abs(dx)<56||Math.abs(dx)<Math.abs(e.clientY-y)*1.5)return;
+    unlockAudio();
+    turn(Math.sign(-dx));
+  });
+  const albumPrompt='Olha as suas estrelas! Toque numa figura pra visitar a história.';
+  function album(){
+    cancelTimers();
+    state={screen:'album'};
+    const total=WORLDS.reduce((n,w)=>n+w.games.length,0);
+    app.innerHTML=book.album({esc,token,done,stars:stars(),total});
+    window.scrollTo(0,0);
+    say(albumPrompt);
+  }
   function goHome(){cancelTimers();state={screen:'home'};home();window.scrollTo(0,0);}
-  function goWorld(id){cancelTimers();const w=WORLDS.find(x=>x.id===Number(id));if(!w)return;state={screen:'world',world:w};world();window.scrollTo(0,0);say(w.title);}
-  function back(){if(app.querySelector('.dialog-overlay')){closeSettings();return true;}if(state.screen==='home')return false;if(state.screen==='world'||state.screen==='album'){goHome();return true;}goWorld(state.world.id);return true;}
+  function goWorld(id){const w=WORLDS.find(x=>x.id===Number(id));if(w)showMap(w,state.screen==='album');}
+  function back(){
+    if(app.querySelector('.dialog-overlay')){closeSettings();return true;}
+    if(state.screen==='home')return false;
+    if(state.screen==='world'&&state.fromAlbum)album();
+    else if(state.screen==='world'||state.screen==='album')goHome();
+    else if(state.origin)showChapter(state.world,state.origin.chapter,state.origin.page);
+    else showMap(state.world);
+    return true;
+  }
   window.stellaBack=back;
-  function startGame(index){
-    cancelTimers(); const w=state.world,g=w.games[index];if(!g)return;
-    state={screen:'play',world:w,game:g,index,done:0,round:0,selected:null,busy:false,feedback:'',total:4,misses:0};
+  function startGame(index,w=state.world,origin=state.origin,guided=false){
+    cancelTimers();
+    const g=w.games[index];if(!g)return;
+    const chapter=book.locate(w,index);
+    cover=w;
+    bookmark.world=w.id;bookmark[w.id]=g.progressId;save(bookKey,bookmark);
+    state={screen:'play',origin,fromAlbum:state.fromAlbum,chapter,world:w,game:g,index,done:0,round:0,selected:null,busy:false,feedback:'',total:4,misses:0};
     extensions.forEach(x=>x.init?.(state,shuffle));
     switch(g.mode){
       case 'match':state.total=g.items.length;state.left=shuffle(g.items.map((v,i)=>({v,i})));state.right=shuffle(g.items.map((v,i)=>({v,i})));state.matched=[];break;
@@ -111,7 +197,9 @@
       case 'bubble':state.total=g.count;state.matched=[];state.cards=Array.from({length:g.count},(_,id)=>({id,v:g.items[id%g.items.length]}));break;
       case 'toggle':state.total=g.rounds.length;state.preview=g.items[g.startIndex??1].label;break;
     }
-    prepareRound();renderPlay();window.scrollTo(0,0);say(prompt());
+    prepareRound();renderPlay();window.scrollTo(0,0);
+    const part=book.route(w)[chapter];
+    say(guided&&g.progressId===part.lead?part.invite+' '+prompt():prompt());
   }
   function prepareRound(){const g=state.game;if(g.mode==='pattern'){
     const [a,b]=shuffle(g.items);const base=g.sequence?.map(i=>g.items[i])||[a,b];const len=g.lengths?.[state.round]??4+state.round%2;const row=Array.from({length:len+1},(_,i)=>base[i%base.length]);const answer=row[len];state.pattern={shown:row.slice(0,len),answer,opts:shuffle([answer,...shuffle(g.items.filter(x=>x.label!==answer.label)).slice(0,2)])};
@@ -195,8 +283,8 @@
   function popSound(){if(!settings.sound||cue('pop'))return;try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audioCtx??=new Ctx();audioCtx.resume();const t=audioCtx.currentTime,n=Math.ceil(audioCtx.sampleRate*.09),buffer=audioCtx.createBuffer(1,n,audioCtx.sampleRate),samples=buffer.getChannelData(0);for(let i=0;i<n;i++)samples[i]=(Math.random()*2-1)*Math.exp(-i/(n*.14));const source=audioCtx.createBufferSource(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();source.buffer=buffer;filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.18,t);source.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);source.start();}catch{}}
   function popRewardBalloon(button){if(state.screen!=='finish'||button.disabled)return;button.disabled=true;button.classList.add('balloon-popped');button.setAttribute('aria-label','Balão estourado');state.rewardPopped++;popSound();burst(button);motion?.onRewardPop?.(app,state);const count=app.querySelector('.reward-count');count.textContent=`${state.rewardPopped}/${rewardTotal}`;if(state.rewardPopped===rewardTotal){app.querySelector('[data-action="more-balloons"]').hidden=false;count.textContent='Todos estourados!';announce('Estourou todos os balões!');say('Estourou todos os balões!');}}
   function resetRewardBalloons(){if(state.screen!=='finish')return;state.rewardPopped=0;app.querySelector('.reward-balloon-field').innerHTML=rewardBalloons();app.querySelector('.reward-count').textContent=`0/${rewardTotal}`;app.querySelector('[data-action="more-balloons"]').hidden=true;announce('Mais balões!');}
-  function finish(){if(state.screen!=='play')return;STELLA_GUIDE.stop();const {world:w,index,game:g}=state;scenes?.reset();motion?.reset();friends?.reset?.();progress[wKey(w,index)]=true;save(key,progress);state={screen:'finish',world:w,index,game:g,rewardPopped:0};
-    app.innerHTML=`<main class="page play-page reward-land" style="${theme(w)}">${STELLA_LANDSCAPE.draw(w.id)}${header(true)}<section class="celebration reward-celebration"><div class="reward-congrats"><div class="stars" aria-hidden="true">⭐ ⭐ ⭐</div><h1>Parabéns!</h1><img class="celebration-mascot" src="assets/mascot.png" alt="Stella e Capi comemorando"><p>Você completou ${esc(g.title)}!</p></div><div class="balloon-reward" aria-label="Brincadeira de comemoração"><h2>Estoure os balões!</h2><div class="reward-balloon-field">${rewardBalloons()}</div><div class="reward-bottom"><span class="reward-count" aria-live="polite">0/${rewardTotal}</span><button class="reward-more" data-action="more-balloons" hidden>Mais balões!</button></div></div><div class="celebration-actions"><button class="primary" data-action="next">▶ Próxima brincadeira</button><button class="secondary" data-action="replay">↻ Jogar de novo</button><button class="secondary" data-action="back">Outras brincadeiras</button></div></section></main>`;motion?.onFinish(app,state);friends?.onFinish?.(app,state);cue('finish');confetti();say('Parabéns! Você conseguiu! Vamos estourar os balões?');window.scrollTo(0,0);
+  function finish(){if(state.screen!=='play')return;STELLA_GUIDE.stop();const {world:w,index,game:g,origin,chapter}=state;const ending=book.route(w)[chapter].ending;scenes?.reset();motion?.reset();friends?.reset?.();progress[wKey(w,index)]=true;save(key,progress);state={screen:'finish',world:w,index,game:g,origin,fromAlbum:state.fromAlbum,chapter,rewardPopped:0};
+    app.innerHTML=`<main class="page play-page reward-land" style="${theme(w)}">${STELLA_LANDSCAPE.draw(w.id)}${header(true)}<section class="celebration reward-celebration"><div class="reward-congrats"><div class="stars" aria-hidden="true">⭐ ⭐ ⭐</div><h1>Parabéns!</h1><img class="celebration-mascot" src="assets/mascot.png" alt="Stella e Capi comemorando"><p>${esc(ending)}</p></div><div class="balloon-reward" aria-label="Brincadeira de comemoração"><h2>Estoure os balões!</h2><div class="reward-balloon-field">${rewardBalloons()}</div><div class="reward-bottom"><span class="reward-count" aria-live="polite">0/${rewardTotal}</span><button class="reward-more" data-action="more-balloons" hidden>Mais balões!</button></div></div><div class="celebration-actions"><button class="primary" data-action="next">▶ ${chapter===4?'Outra história':'Próxima parada'}</button><button class="secondary" data-action="replay">↻ Jogar de novo</button><button class="secondary" data-action="back">Outras brincadeiras</button></div></section></main>`;motion?.onFinish(app,state);friends?.onFinish?.(app,state);cue('finish');confetti();say(ending+' Vamos estourar os balões?');window.scrollTo(0,0);
   }
   function wrong(button,msg='Vamos tentar outra vez!'){feedback(msg,button,false);state.misses=(state.misses||0)+1;if(state.misses<2)return;if(state.misses===2)say(msg);const s=state,g=s.game;let selector=extensions.map(x=>x.guide?.(s)).find(Boolean);
     if(!selector){switch(g.mode){case 'match':if(s.selected!==null)selector=`[data-target="${s.selected}"]`;break;case 'collect':{const c=s.cards.find(c=>c.target&&!s.matched.includes(c.id));if(c)selector=`[data-collect="${c.id}"]`;break;}case 'choice':selector=`[data-answer="${g.rounds[s.round].answer}"]`;break;case 'count':selector=`[data-answer="${s.values[s.round]}"]`;break;case 'pattern':selector=`[data-answer="${s.pattern.opts.findIndex(v=>v.label===s.pattern.answer.label)}"]`;break;case 'puzzle':selector=`[data-answer="${s.missing[s.round]}"]`;break;case 'trail':selector=`[data-trail="${s.done}"]`;break;case 'toggle':selector=`[data-answer="${g.items.findIndex(v=>v.label===g.rounds[s.round])}"]`;break;}}
@@ -237,7 +325,7 @@
     const [a,b]=s.flips;s.busy=true;if(s.cards[a].pair===s.cards[b].pair){s.matched.push(a,b);s.flips=[];s.busy=false;s.coreFx={kind:'memory',ids:[a,b]};step(null,true,{message:'Encontrou um par!',sound:'good'});}else{feedback('Tente outro par!',null,false);transitionTimer=setTimeout(()=>{if(state!==s)return;s.flips=[];s.busy=false;s.feedback='';s.coreFx=null;renderPlay();},950);}
   }
   function showSettings(){if(app.querySelector('.dialog-overlay'))return;const prev=document.activeElement;let voiceUnavailable=false;try{voiceUnavailable=audio?.voiceAvailable?!audio.voiceAvailable():!!window.StellaNative?.isReady&&!window.StellaNative.isReady();}catch{}
-    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="setting-title"><h2 id="setting-title">Configurações</h2><button class="setting" data-action="toggle-sound">${settings.sound?'🔊':'🔇'} Sons: ${settings.sound?'ligados':'desligados'}</button><button class="setting" data-action="toggle-voice">${settings.voice?'🗣️':'🔕'} Voz: ${settings.voice?'ligada':'desligada'}</button><button class="setting" data-action="test-sound">🔊 Testar som</button><button class="setting" data-action="test-voice">🗣️ Testar voz</button><p class="voice-warning" data-audio-result role="status" aria-live="polite" hidden></p>${voiceUnavailable?'<p class="voice-warning">A voz offline em português ainda não está disponível no dispositivo. As brincadeiras continuam funcionando.</p>':''}<p>Versão 0.12.0 · O progresso fica somente neste dispositivo. Não há cadastro, anúncios nem compras.</p><button class="primary" data-action="close-settings">Voltar</button></section></div>`);app.querySelector('[data-action="toggle-sound"]').focus();app.querySelector('.dialog-overlay')._previous=prev;
+    app.insertAdjacentHTML('beforeend',`<div class="dialog-overlay"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="setting-title"><h2 id="setting-title">Configurações</h2><button class="setting" data-action="toggle-sound">${settings.sound?'🔊':'🔇'} Sons: ${settings.sound?'ligados':'desligados'}</button><button class="setting" data-action="toggle-voice">${settings.voice?'🗣️':'🔕'} Voz: ${settings.voice?'ligada':'desligada'}</button><button class="setting" data-action="test-sound">🔊 Testar som</button><button class="setting" data-action="test-voice">🗣️ Testar voz</button><p class="voice-warning" data-audio-result role="status" aria-live="polite" hidden></p>${voiceUnavailable?'<p class="voice-warning">A voz offline em português ainda não está disponível no dispositivo. As brincadeiras continuam funcionando.</p>':''}<p>Versão 0.13.0 · O progresso fica somente neste dispositivo. Não há cadastro, anúncios nem compras.</p><button class="primary" data-action="close-settings">Voltar</button></section></div>`);app.querySelector('[data-action="toggle-sound"]').focus();app.querySelector('.dialog-overlay')._previous=prev;
   }
   function closeSettings(){const el=app.querySelector('.dialog-overlay');if(el){const prev=el._previous;el.remove();prev?.focus();}}
   function dropZone(e){
@@ -268,13 +356,13 @@
   app.addEventListener('pointerup',e=>{if(state.screen==='play'&&extensions.some(x=>x.pointerUp?.(v3ctx(),e)))return;if(!drag||drag.pointer!==e.pointerId)return;const d=drag;if(d.active){const target=dropZone(e);state.selected=d.id;cleanDrag();if(target&&!target.disabled){chooseTarget(Number(target.dataset.target),target,e);}else renderPlay();e.preventDefault();}else cleanDrag();});
   app.addEventListener('pointercancel',e=>{if(state.screen==='play')extensions.forEach(x=>x.pointerUp?.(v3ctx(),e,true));cleanDrag();});
   app.addEventListener('click',e=>{
-    if(e.target.matches('.meadow-home,.welcome,.welcome img,.scene,.game-board,.match-row,.core-collection,.bubble-board')){
+    if(e.target.matches('.map-field,.story-chapter,.toy-row,.scene,.game-board,.match-row,.core-collection,.bubble-board')){
       STELLA_LANDSCAPE.touch(e, state.world?.id||1);
     }
     const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset,a=d.action;
     unlockAudio();
-    if(a==='start'||a==='back'||a==='replay'||a==='next'||d.world!==undefined||d.game!==undefined||d.catalogFilter!==undefined)cue('tap');
-    if(d.catalogFilter!==undefined&&state.screen==='world'){worldFilters[state.world.id]=d.catalogFilter;const y=window.scrollY;world();window.scrollTo(0,y);return;}
+    if(a==='start'||a==='back'||a==='replay'||a==='next'||d.world!==undefined||d.game!==undefined||a==='enter-world')cue('tap');
+    if(storyAction(a,d,b))return;
     if(a==='settings'){showSettings();return;}if(a==='close-settings'){closeSettings();return;}if(a==='album'){album();return;}
     if(a==='test-sound'||a==='test-voice'){
       const result=app.querySelector('[data-audio-result]');
@@ -293,13 +381,8 @@
       return;
     }
     if(a==='toggle-sound'||a==='toggle-voice'){const k=a.split('-')[1];settings[k]=!settings[k];audio?.configure(settings);if(k==='sound'&&settings.sound)cue('tap');if(!settings.voice)stopVoice();save(cfgKey,settings);closeSettings();showSettings();return;}
-    if(a==='enter-world'&&state.screen==='world'){
-      const i=state.world.games.findIndex((_,i)=>!progress[wKey(state.world,i)]);
-      startGame(Math.max(0,i));return;
-    }
-    if(a==='start'){const w=WORLDS.find(w=>w.games.some((_,i)=>!progress[wKey(w,i)]))||WORLDS[0];const i=Math.max(0,w.games.findIndex((_,i)=>!progress[wKey(w,i)]));goWorld(w.id);startGame(i);return;}
-    if(a==='back'){back();return;}if(a==='repeat'&&state.screen==='play'){motion?.onGuide?.(app,state);STELLA_GUIDE.schedule(app,state,true);say(prompt(),true);return;}if(a==='replay'){startGame(state.index);return;}if(a==='next'&&state.screen==='finish'){const next=state.index+1;if(next<state.world.games.length){startGame(next);}else{const w=WORLDS[(state.world.id)%WORLDS.length];goWorld(w.id);startGame(0);}return;}
-    if(d.world!==undefined){goWorld(d.world);return;}if(d.game!==undefined&&state.screen==='world'){startGame(Number(d.game));return;}
+    if(a==='back'){back();return;}if(a==='repeat'&&state.screen==='play'){motion?.onGuide?.(app,state);STELLA_GUIDE.schedule(app,state,true);say(prompt(),true);return;}if(a==='replay'){startGame(state.index);return;}
+    if(d.world!==undefined){goWorld(d.world);return;}
     if(state.screen==='finish'){if(a==='more-balloons')resetRewardBalloons();else if(d.rewardBalloon!==undefined)popRewardBalloon(b);return;}
     if(state.screen!=='play'||state.busy)return;
     scenes?.onInput(app,state,b);
@@ -318,7 +401,9 @@
     }
     if(d.answer!==undefined){chooseAnswer(Number(d.answer),b);}
   });
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(app.querySelector('.dialog-overlay'))closeSettings();else back();}});
+  document.addEventListener('keydown',e=>{
+    if(!app.querySelector('.dialog-overlay')&&['ArrowLeft','ArrowRight'].includes(e.key))turn(e.key==='ArrowLeft'?-1:1);
+    if(e.key==='Escape'){if(app.querySelector('.dialog-overlay'))closeSettings();else back();}});
   home();
   if('serviceWorker' in navigator && ['http:','https:'].includes(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 })();

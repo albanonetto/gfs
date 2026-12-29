@@ -1,51 +1,15 @@
 /* One illustrated stage from the title screen through play. */
-.meadow-home, .page.play-page[data-land] {
+.page.play-page[data-land] {
   position:relative;isolation:isolate;max-width:none;overflow:hidden;
   padding:0;gap:0;background:#7edbfd;
 }
 .landscape {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-.meadow-home {justify-content:center;align-items:center;padding:1vh 2vw max(3dvh,env(safe-area-inset-bottom))}
-.meadow-home .topbar {position:absolute;right:max(2vw,env(safe-area-inset-right));top:max(2vh,env(safe-area-inset-top));z-index:2}
-.welcome {flex:1;display:flex;align-items:center;justify-content:center;gap:3vw;width:100%;text-align:center;padding-top:5dvh}
-.welcome img {width:min(44vw,67dvh);filter:drop-shadow(0 9px 3px #41491942);user-select:none}
-.welcome h1 {
-  margin:0 0 4vh;color:#ff598a;line-height:.97;letter-spacing:-.045em;
-  font:1000 min(11vw,16dvh)/.98 var(--display-face);
-  transform:rotate(-6deg);-webkit-text-stroke:.085em #85344e;paint-order:stroke fill;
-  filter:drop-shadow(0 .045em 0 #85344e) drop-shadow(0 0 3px white);
-  text-shadow:0 .025em 0 #ffe4ac;
-}
-.welcome h1 span {display:block;color:#ffdb41;font-size:.91em}
-.welcome .primary {
-  font:900 clamp(23px,min(4vw,6vh),62px)/1 var(--display-face);color:white;
-  border:5px solid #fff9cf;border-radius:100px;padding:.38em 1em .48em;
-  background:linear-gradient(#ff9657,#ff503f 83%);text-shadow:0 3px 0 #ad3628;
-  box-shadow:inset 0 4px 0 #ffd791,0 6px 0 #b63724,0 9px 12px #61512255
-}
-.welcome .primary span {font-size:.8em}
-.portals {display:grid;grid-template-columns:repeat(8,1fr);gap:1vw;width:min(96vw,1400px);align-items:start}
-.portal {padding:0;background:none;display:grid;justify-items:center;gap:8px;color:#14444a}
-.portal img {
-  border:4px solid ivory;border-radius:50%;width:min(10vw,14dvh,155px);aspect-ratio:1;object-fit:cover;
-  background:var(--soft);box-shadow:0 5px 0 var(--world),0 7px 10px #47402e47;
-}
-.portal span {font:900 clamp(13px,1.6vw,22px)/1.05 var(--display-face);text-shadow:0 0 4px white,0 1px 0 white;text-wrap:balance}
-.portal:active img {transform:scale(.92)}
-@media (orientation:portrait) {
-  .welcome {flex-direction:column-reverse;gap:0;padding:6dvh 0 2dvh}
-  .welcome img {width:min(66vw,33dvh)}
-  .welcome h1 {font-size:min(10vw,8dvh);margin-bottom:2vh;transform:rotate(-3deg)}
-  .welcome h1 span {display:inline}
-  .welcome .primary {font-size:min(7vw,4dvh)}
-  .portals {grid-template-columns:repeat(4,1fr);gap:1.6vh 1vw}
-  .portal img {width:min(17vw,11dvh)}
-}
 [data-land] .playbar {
   position:absolute;z-index:3;left:max(1.5vw,env(safe-area-inset-left));right:max(1.5vw,env(safe-area-inset-right));
   top:max(1.8dvh,env(safe-area-inset-top));pointer-events:none
 }
 [data-land] .playbar button {pointer-events:auto}
-[data-land] .playbar .icon-btn, [data-land] .playbar .pill,.meadow-home .controls button {
+[data-land] .playbar .icon-btn, [data-land] .playbar .pill {
   border-radius:60px;background:#fffff7;border:3px solid white;box-shadow:0 4px 0 #28566d48,0 5px 9px #36535628;
 }
 [data-land] .playbar [data-action=back] {font-size:29px;line-height:1;font-weight:1000;color:#285a81}
@@ -77,16 +41,12 @@
 [data-land] .scene .status:empty {visibility:hidden}
 .garden-touch {position:fixed;z-index:6;pointer-events:none}
 .garden-touch svg {position:absolute;width:26px;left:-13px;top:-13px}
-.catalog-page .world-head,.catalog-page .world-head .picture {max-height:none}
-.catalog-page .world-head .picture {position:relative}
-.catalog-page .world-head .picture img {position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
 .page.reward-land {max-width:none;position:relative;isolation:isolate}
 .reward-land .reward-celebration {background:#fffaf0dd;border:3px solid white}
 .reward-land .brand {text-shadow:0 0 5px white,0 1px 1px white}
 .page[data-land] .game-board .core-match-docks [data-target].hover-drop:enabled:not(:focus-visible) {
   filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 15px #ffcf20);transform:scale(1.065)
 }
-.enter-world {font-size:clamp(18px,2.5vw,28px);padding:.45em 1em;margin-top:10px}
 [data-land] .helper .mascot-button {position:relative;isolation:isolate}
 [data-land] .mascot-button::before {
   content:"";position:absolute;inset:71% -12% -5%;z-index:-1;
@@ -103,7 +63,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .sky-drift {animation:sky-drift 22s ease-in-out infinite alternate}
   .ocean-air {animation:air-rise 7s ease-in-out infinite}
-  .welcome .primary {animation:invite 4s ease-in-out infinite}
+  .story-home .story-start svg {animation:invite 4s ease-in-out infinite}
 }
 @keyframes sky-drift {to{transform:translateX(65px)}}
 @keyframes air-rise {from{opacity:0}35%{opacity:.77}to{transform:translate(18px,-144px);opacity:0}}

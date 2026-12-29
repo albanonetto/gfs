@@ -113,7 +113,7 @@
   // Background touches are exploratory, never a wrong answer.
   function touch(e,id){
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const page=e.target.closest('.meadow-home,[data-land]');
+    const page=e.target.closest('.storybook,[data-land]');
     if(!page)return;
     const burst=document.createElement('span');
     burst.className='garden-touch';
